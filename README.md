@@ -122,6 +122,31 @@ VITE_PUBLIC_BASE_URL=https://your-real-frontend-domain.example
 
 Use the real deployed domains, HTTPS on both services, MongoDB network restrictions, backups, and a managed persistent rate-limit store before scaling the API to multiple instances. Rebuild/redeploy the frontend after changing `VITE_*` variables.
 
+
+## Vercel frontend deployment
+
+The frontend is a Vite + React Router SPA. Deploy the `frontend/` directory as the Vercel project root.
+Use build command `npm run build` and output directory `dist`.
+
+Set these Vercel Production Environment Variables:
+
+```env
+VITE_API_URL=https://smartqr-gy44.onrender.com/api
+VITE_PUBLIC_BASE_URL=https://YOUR-VERCEL-DOMAIN
+```
+
+`frontend/vercel.json` rewrites SPA routes to `index.html`, so direct visits and refreshes on
+`/admin/login`, `/admin`, `/identify`, `/qr/...`, and `/nfc/...` are handled by React Router.
+
+On the Render backend, set `FRONTEND_URL` to the exact deployed frontend origin, for example
+`https://YOUR-VERCEL-DOMAIN` (no path and no trailing slash). If both the Render static site
+and Vercel domain are used, comma-separate both origins.
+
+The production `npm start` command runs the idempotent admin seed first, then starts the API.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in Render. The seed creates the configured admin only
+when it does not already exist; it does not overwrite an existing password. To rotate an
+existing admin password, use the documented explicit `--reset-password` procedure.
+
 ## QR and NFC behaviour
 
 - Every shop has its own QR URL: `https://your-real-frontend-domain.example/qr/<businessId>`. The QR opens that shop's public profile and its active business links directly; QR scans are recorded as `qr`.
