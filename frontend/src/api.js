@@ -1,6 +1,22 @@
 import axios from "axios";
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-export const PUBLIC_BASE = (import.meta.env.VITE_PUBLIC_BASE_URL || window.location.origin).replace(/\/$/, "");
+const configuredPublicBase = import.meta.env.VITE_PUBLIC_BASE_URL?.trim();
+const browserOrigin = window.location.origin;
+const isLocalhost = (value) => {
+  try {
+    return ["localhost", "127.0.0.1", "::1"].includes(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+};
+
+// A local development URL can be baked into a production Vite build. In that
+// case, use the deployed site's actual origin for universal, QR, and NFC URLs.
+const publicBase = configuredPublicBase && !(isLocalhost(configuredPublicBase) && !isLocalhost(browserOrigin))
+  ? configuredPublicBase
+  : browserOrigin;
+
+export const PUBLIC_BASE = publicBase.replace(/\/+$/, "");
 const api = axios.create({ baseURL: API_URL });
 api.interceptors.request.use(config => {
   const token = localStorage.getItem("smartqr_token");
