@@ -9,7 +9,16 @@ import PublicBusiness from "./pages/PublicBusiness";
 import Layout from "./components/Layout";
 
 function Protected({ children }) {
-  const { token } = useAuth();
+  const { token, verifying } = useAuth();
+  if (verifying) {
+    return (
+      <main className="public-shell">
+        <div className="public-card identify-card" role="status" aria-live="polite">
+          <p className="muted">Verifying administrator session…</p>
+        </div>
+      </main>
+    );
+  }
   return token ? <Layout>{children}</Layout> : <Navigate to="/admin/login" replace />;
 }
 function AppRoutes() {

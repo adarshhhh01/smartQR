@@ -1,2 +1,24 @@
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Dependencies
 node_modules
+
+# Build outputs
+dist
+dist-ssr
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+deployment_notes.md
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea
