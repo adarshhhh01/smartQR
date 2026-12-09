@@ -1,23 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Store,
-  Activity,
-  ScanLine,
-  Plus,
-  ArrowUpRight,
-  QrCode,
-  Copy,
-  Check,
-  CheckCircle2,
-  PauseCircle
-} from "lucide-react";
+import { Store, Activity, ScanLine, Plus, ArrowUpRight, Copy, Check, CheckCircle2, PauseCircle } from "lucide-react";
+import QRCode from "qrcode";
 import api, { PUBLIC_BASE } from "../api";
 
 export default function Dashboard() {
   const [stats, setStats] = useState({ businesses: 0, active: 0, scans: 0 });
   const [recent, setRecent] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [universalQr, setUniversalQr] = useState("");
+
+  const universal = `${PUBLIC_BASE}/identify`;
 
   useEffect(() => {
     api
@@ -30,7 +23,22 @@ export default function Dashboard() {
       .catch(() => {});
   }, []);
 
-  const universal = `${PUBLIC_BASE}/identify`;
+  useEffect(() => {
+    let cancelled = false;
+    QRCode.toDataURL(universal, {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 240,
+      color: { dark: "#0f172a", light: "#ffffff" }
+    })
+      .then((url) => {
+        if (!cancelled) setUniversalQr(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [universal]);
 
   async function copy() {
     await navigator.clipboard.writeText(universal);
@@ -42,26 +50,23 @@ export default function Dashboard() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Overview</span>
           <h1>Network overview</h1>
-          <p>Monitor your registered businesses, active links, and QR/NFC scan activity.</p>
+          <p>Monitor your registered businesses, active links, and scan activity.</p>
         </div>
-        <div className="heading-actions">
-          <Link className="btn primary" to="/admin/businesses/new">
-            <Plus size={17} aria-hidden="true" />
-            <span>Add business</span>
-          </Link>
-        </div>
+        <Link className="btn primary" to="/admin/businesses/new">
+          <Plus size={17} aria-hidden="true" />
+          <span>Add business</span>
+        </Link>
       </div>
 
       <div className="stats-grid">
         <Stat icon={<Store size={18} aria-hidden="true" />} label="Total businesses" value={stats.businesses} />
-        <Stat icon={<Activity size={18} aria-hidden="true" />} label="Active businesses" value={stats.active} />
+        <Stat icon={<Activity size={18} aria-hidden="true" />} label="Active shops" value={stats.active} />
         <Stat icon={<ScanLine size={18} aria-hidden="true" />} label="Total scans" value={stats.scans} />
       </div>
 
       <div className="content-grid">
-        <section className="panel">
+        <section className="card">
           <div className="panel-head">
             <div>
               <h2>Recent businesses</h2>
@@ -99,7 +104,7 @@ export default function Dashboard() {
                   {b.active ? <CheckCircle2 size={13} aria-hidden="true" /> : <PauseCircle size={13} aria-hidden="true" />}
                   <span>{b.active ? "Active" : "Inactive"}</span>
                 </span>
-                <ArrowUpRight size={16} aria-hidden="true" />
+                <ArrowUpRight size={16} className="muted" aria-hidden="true" />
               </Link>
             ))
           ) : (
@@ -107,22 +112,26 @@ export default function Dashboard() {
           )}
         </section>
 
-        <section className="panel qr-panel">
-          <div className="qr-icon" aria-hidden="true">
-            <QrCode size={22} />
+        <section className="card qr-rail">
+          <div className="panel-head" style={{ marginBottom: 0 }}>
+            <div>
+              <h2>Universal QR card</h2>
+              <p>Print once for all shops; customers enter a 4-digit ID.</p>
+            </div>
           </div>
-          <span className="eyebrow">Print Once · Use Everywhere</span>
-          <h2>Universal QR page</h2>
-          <p>
-            Print this destination for universal cards. Customers enter a shop&apos;s 4-digit code if they aren&apos;t
-            using its NFC tag.
-          </p>
+
+          {universalQr && (
+            <div className="qr-rail-box">
+              <img src={universalQr} alt="Universal SmartQR code for /identify" />
+            </div>
+          )}
+
           <div className="url-box">{universal}</div>
+
           <button type="button" className="btn secondary full" onClick={copy}>
             {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
             <span>{copied ? "Copied to clipboard" : "Copy universal URL"}</span>
           </button>
-          <p className="note">Each shop&apos;s NFC tag uses its own unique NFC URL from its configuration page.</p>
         </section>
       </div>
     </>
@@ -132,7 +141,7 @@ export default function Dashboard() {
 function Stat({ icon, label, value }) {
   return (
     <div className="stat-card">
-      <div className="stat-card-top">
+      <div className="stat-head">
         <span>{label}</span>
         <div className="stat-icon">{icon}</div>
       </div>

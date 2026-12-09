@@ -1,7 +1,8 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Store, LogOut, QrCode, ExternalLink } from "lucide-react";
+import { LayoutDashboard, Store, LogOut, ExternalLink } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { PUBLIC_BASE } from "../api";
+import BrandMark from "./BrandMark";
 
 export default function Layout({ children }) {
   const { logout } = useAuth();
@@ -11,9 +12,7 @@ export default function Layout({ children }) {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
-            <QrCode size={20} />
-          </div>
+          <BrandMark size={24} />
           <div>
             <b>SmartQR</b>
             <small>Business platform</small>
@@ -41,7 +40,7 @@ export default function Layout({ children }) {
             title="Universal QR page"
           >
             <ExternalLink size={18} aria-hidden="true" />
-            <span>Universal QR page</span>
+            <span>Universal QR</span>
           </a>
           <button
             type="button"
@@ -60,14 +59,11 @@ export default function Layout({ children }) {
 
       <main className="main-area">
         <header className="topbar">
-          <div className="topbar-title">
-            <span className="eyebrow">Control Center</span>
-            <b>Admin workspace</b>
-          </div>
-          <div className="admin-pill">
+          <span className="topbar-title">Admin Workspace</span>
+          <span className="admin-chip">
             <span className="online-dot" aria-hidden="true" />
             <span>Admin</span>
-          </div>
+          </span>
         </header>
         <div className="page-content">{children}</div>
       </main>

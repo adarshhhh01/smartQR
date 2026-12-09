@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, Plus, ArrowUpRight, Store, CheckCircle2, PauseCircle } from "lucide-react";
 import api from "../api";
@@ -6,6 +6,7 @@ import api from "../api";
 export default function Businesses() {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState("all");
   const [loading, setLoading] = useState(true);
 
   async function load() {
@@ -23,13 +24,18 @@ export default function Businesses() {
     return () => clearTimeout(t);
   }, [q]);
 
+  const filtered = useMemo(() => {
+    if (tab === "active") return rows.filter((b) => b.active);
+    if (tab === "inactive") return rows.filter((b) => !b.active);
+    return rows;
+  }, [rows, tab]);
+
   return (
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">Shop Directory</span>
           <h1>Businesses</h1>
-          <p>Register shops, manage business links, activation, QR codes, and NFC setup.</p>
+          <p>Register shops, manage business links, QR codes, and NFC setup.</p>
         </div>
         <Link className="btn primary" to="/admin/businesses/new">
           <Plus size={17} aria-hidden="true" />
@@ -37,11 +43,30 @@ export default function Businesses() {
         </Link>
       </div>
 
-      <section className="panel">
+      <section className="card">
         <div className="toolbar">
+          <div className="tab-bar" role="tablist" aria-label="Filter businesses by status" style={{ marginBottom: 0 }}>
+            {[
+              ["all", "All"],
+              ["active", "Active"],
+              ["inactive", "Inactive"]
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                className="tab-btn"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <search>
             <div className="searchbox">
-              <Search size={17} aria-hidden="true" />
+              <Search size={16} aria-hidden="true" />
               <input
                 type="search"
                 name="q"
@@ -50,20 +75,17 @@ export default function Businesses() {
                 spellCheck={false}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search business name or 4-digit code..."
+                placeholder="Search name or 4-digit ID..."
               />
             </div>
           </search>
-          <span className="muted" role="status" aria-live="polite">
-            {rows.length} {rows.length === 1 ? "result" : "results"}
-          </span>
         </div>
 
         {loading ? (
           <div className="empty-state" role="status" aria-live="polite">
             Loading businesses…
           </div>
-        ) : rows.length ? (
+        ) : filtered.length ? (
           <div tabIndex={0} role="region" aria-labelledby="businesses-table-caption" className="table-wrapper">
             <table>
               <caption id="businesses-table-caption" className="visually-hidden">
@@ -72,9 +94,13 @@ export default function Businesses() {
               <thead>
                 <tr>
                   <th scope="col">Business</th>
-                  <th scope="col">Shop code</th>
-                  <th scope="col">Links</th>
-                  <th scope="col">Scans</th>
+                  <th scope="col">Shop ID</th>
+                  <th scope="col" className="num">
+                    Active links
+                  </th>
+                  <th scope="col" className="num">
+                    Scans
+                  </th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <span className="visually-hidden">Configure</span>
@@ -82,7 +108,7 @@ export default function Businesses() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((b) => (
+                {filtered.map((b) => (
                   <tr key={b.businessId}>
                     <th scope="row">
                       <div className="table-business">
@@ -101,15 +127,17 @@ export default function Businesses() {
                         </div>
                         <div>
                           <b>{b.name}</b>
-                          <small>{b.address || "Address not added"}</small>
+                          <small>{b.address || "No address added"}</small>
                         </div>
                       </div>
                     </th>
-                    <td data-label="Shop code">
+                    <td data-label="Shop ID">
                       <code className="code-badge">{b.shopCode}</code>
                     </td>
-                    <td data-label="Links">{b.links?.filter((x) => x.active).length || 0} active</td>
-                    <td data-label="Scans" className="mono">
+                    <td data-label="Active links" className="num mono">
+                      {b.links?.filter((x) => x.active).length || 0}
+                    </td>
+                    <td data-label="Scans" className="num mono">
                       {b.scans || 0}
                     </td>
                     <td data-label="Status">
@@ -122,7 +150,7 @@ export default function Businesses() {
                         <span>{b.active ? "Active" : "Inactive"}</span>
                       </span>
                     </td>
-                    <td data-label="Action">
+                    <td data-label="Configure">
                       <Link
                         className="icon-link"
                         to={`/admin/businesses/${b.businessId}`}
@@ -140,7 +168,7 @@ export default function Businesses() {
           <div className="empty-state">
             <Store size={26} aria-hidden="true" />
             <b>No businesses found</b>
-            <span>Register your first shop to get started.</span>
+            <span>Try clearing the search or add a new shop.</span>
           </div>
         )}
       </section>

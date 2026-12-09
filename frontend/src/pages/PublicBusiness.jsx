@@ -8,13 +8,13 @@ import {
   Globe,
   Facebook,
   Youtube,
-  ExternalLink,
+  ArrowUpRight,
   Link as LinkIcon,
   MapPinned,
-  AlertCircle,
-  QrCode
+  AlertCircle
 } from "lucide-react";
 import api from "../api";
+import BrandMark from "../components/BrandMark";
 
 const icons = {
   instagram: Instagram,
@@ -57,16 +57,24 @@ export default function PublicBusiness({ method }) {
 
   if (error) {
     return (
-      <main className="public-shell">
-        <div className="public-card identify-card">
-          <div className="public-hero-icon" aria-hidden="true">
-            <AlertCircle size={26} />
+      <main className="bento-shell">
+        <div className="bento-stack">
+          <div className="bento-topbar">
+            <div className="brand">
+              <BrandMark size={22} />
+              <b>SmartQR</b>
+            </div>
           </div>
-          <h1>Business unavailable</h1>
-          <p>{error}</p>
-          <Link to="/identify" className="btn primary full">
-            Enter 4-digit shop ID
-          </Link>
+          <section className="bento-card bento-hero">
+            <div className="bento-hero-badge" aria-hidden="true">
+              <AlertCircle size={26} />
+            </div>
+            <h1>Business unavailable</h1>
+            <p>{error}</p>
+            <Link to="/identify" className="btn primary full">
+              Enter 4-digit shop ID
+            </Link>
+          </section>
         </div>
       </main>
     );
@@ -74,85 +82,83 @@ export default function PublicBusiness({ method }) {
 
   if (!business) {
     return (
-      <main className="public-shell">
-        <div className="public-card identify-card" role="status" aria-live="polite">
-          <div className="public-brand">
-            <div className="brand-mark" aria-hidden="true">
-              <QrCode size={20} />
-            </div>
-            <b>SmartQR</b>
+      <main className="bento-shell">
+        <div className="bento-stack" role="status" aria-live="polite">
+          <div className="bento-card bento-hero">
+            <p className="muted" style={{ margin: 0 }}>
+              Loading business profile…
+            </p>
           </div>
-          <p className="muted">Loading business profile…</p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="public-shell">
-      <article className="business-public-card">
-        <div className="public-brand">
-          <div className="brand-mark" aria-hidden="true">
-            <QrCode size={20} />
+    <main className="bento-shell">
+      <article className="bento-stack">
+        <div className="bento-topbar">
+          <div className="brand">
+            <BrandMark size={22} />
+            <b>SmartQR</b>
           </div>
-          <b>SmartQR</b>
+          <span className="bento-pill">Official Links</span>
         </div>
 
-        <div className="business-cover">
-          {business.logoUrl ? (
-            <img
-              src={business.logoUrl}
-              alt={`${business.name} logo`}
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-          ) : (
-            <div className="business-initial" aria-hidden="true">
-              {business.name?.[0]}
+        <header className="bento-card profile-banner">
+          <div className="profile-avatar">
+            {business.logoUrl ? (
+              <img
+                src={business.logoUrl}
+                alt={`${business.name} logo`}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            ) : (
+              <span aria-hidden="true">{business.name?.[0]}</span>
+            )}
+          </div>
+          <h1>{business.name}</h1>
+          {business.address && (
+            <div className="profile-address">
+              <MapPin size={13} aria-hidden="true" />
+              <span>{business.address}</span>
             </div>
           )}
-        </div>
+          {business.description && <p className="profile-desc">{business.description}</p>}
+        </header>
 
-        <h1>{business.name}</h1>
-
-        {business.address && (
-          <div className="business-address">
-            <MapPin size={15} aria-hidden="true" />
-            <span>{business.address}</span>
-          </div>
-        )}
-
-        {business.description && <p className="business-description">{business.description}</p>}
-
-        <div className="public-links">
+        <div className="linktree-list">
           {business.links?.map((link, i) => {
             const Icon = icons[link.type] || LinkIcon;
             return (
               <a
-                className="public-link"
+                className="linktree-tile"
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 key={link._id || i}
               >
-                <span className={`platform-icon ${link.type}`} aria-hidden="true">
-                  <Icon size={19} />
+                <span className={`linktree-icon ${link.type}`} aria-hidden="true">
+                  <Icon size={20} />
                 </span>
                 <b>{link.label}</b>
-                <ExternalLink size={16} className="external-icon" aria-hidden="true" />
+                <ArrowUpRight size={18} className="linktree-arrow" aria-hidden="true" />
               </a>
             );
           })}
         </div>
 
-        {!business.links?.length && <p className="muted">No public links are available yet.</p>}
+        {!business.links?.length && (
+          <div className="bento-card" style={{ textAlign: "center" }}>
+            <p className="muted" style={{ margin: 0 }}>
+              No public links are available yet.
+            </p>
+          </div>
+        )}
 
-        <div className="public-foot">
-          <span>
-            Powered by <b>SmartQR</b>
-          </span>
-        </div>
+        <div className="bento-footer">Powered by SmartQR</div>
       </article>
     </main>
   );

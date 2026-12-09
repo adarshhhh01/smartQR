@@ -16,17 +16,127 @@ import {
 import QRCode from "qrcode";
 import api, { PUBLIC_BASE } from "../api";
 
-const types = [
-  ["instagram", "Instagram"],
-  ["whatsapp", "WhatsApp"],
-  ["google_maps", "Google Maps"],
-  ["google_reviews", "Google Reviews"],
-  ["website", "Website"],
-  ["facebook", "Facebook"],
-  ["youtube", "YouTube"],
-  ["custom", "Custom"]
-];
-const blankLink = { label: "", type: "instagram", url: "", active: true };
+const LINK_PRESETS = {
+  instagram: {
+    name: "Instagram",
+    defaultLabel: "Follow us on Instagram",
+    fieldLabel: "Instagram username",
+    placeholder: "e.g. muskansalon",
+    inputMode: "text",
+    toUrl: (raw) => {
+      const val = raw.trim();
+      if (!val) return "";
+      if (/^https?:\/\//i.test(val)) return val;
+      return `https://instagram.com/${val.replace(/^@+/, "").replace(/^\/+/, "")}`;
+    },
+    fromUrl: (url) => {
+      const match = String(url || "").match(/^https?:\/\/(?:www\.)?instagram\.com\/([^/?#]+)/i);
+      return match ? match[1] : url || "";
+    }
+  },
+  whatsapp: {
+    name: "WhatsApp",
+    defaultLabel: "Chat on WhatsApp",
+    fieldLabel: "WhatsApp number (with country code)",
+    placeholder: "e.g. 919876543210",
+    inputMode: "tel",
+    toUrl: (raw) => {
+      const val = raw.trim();
+      if (!val) return "";
+      if (/^https?:\/\//i.test(val)) return val;
+      const digits = val.replace(/\D/g, "");
+      if (!digits) return "";
+      const normalized = digits.length === 10 ? `91${digits}` : digits;
+      return `https://wa.me/${normalized}`;
+    },
+    fromUrl: (url) => {
+      const match = String(url || "").match(/^https?:\/\/wa\.me\/(\d+)/i);
+      return match ? match[1] : url || "";
+    }
+  },
+  google_reviews: {
+    name: "Google Reviews",
+    defaultLabel: "Write a Google Review",
+    fieldLabel: "Google Review link",
+    placeholder: "https://g.page/r/...",
+    inputMode: "url",
+    toUrl: (raw) => normalizeWebUrl(raw),
+    fromUrl: (url) => url || ""
+  },
+  google_maps: {
+    name: "Google Maps",
+    defaultLabel: "Get Directions",
+    fieldLabel: "Google Maps link",
+    placeholder: "https://maps.google.com/...",
+    inputMode: "url",
+    toUrl: (raw) => normalizeWebUrl(raw),
+    fromUrl: (url) => url || ""
+  },
+  website: {
+    name: "Website",
+    defaultLabel: "Visit Our Website",
+    fieldLabel: "Website address",
+    placeholder: "e.g. example.com",
+    inputMode: "url",
+    toUrl: (raw) => normalizeWebUrl(raw),
+    fromUrl: (url) => url || ""
+  },
+  facebook: {
+    name: "Facebook",
+    defaultLabel: "Follow us on Facebook",
+    fieldLabel: "Facebook username or page",
+    placeholder: "e.g. muskansalon",
+    inputMode: "text",
+    toUrl: (raw) => {
+      const val = raw.trim();
+      if (!val) return "";
+      if (/^https?:\/\//i.test(val)) return val;
+      return `https://facebook.com/${val.replace(/^@+/, "").replace(/^\/+/, "")}`;
+    },
+    fromUrl: (url) => {
+      const match = String(url || "").match(/^https?:\/\/(?:www\.)?facebook\.com\/([^/?#]+)/i);
+      return match ? match[1] : url || "";
+    }
+  },
+  youtube: {
+    name: "YouTube",
+    defaultLabel: "Subscribe on YouTube",
+    fieldLabel: "YouTube @handle",
+    placeholder: "e.g. @muskansalon",
+    inputMode: "text",
+    toUrl: (raw) => {
+      const val = raw.trim();
+      if (!val) return "";
+      if (/^https?:\/\//i.test(val)) return val;
+      const handle = val.replace(/^\/+/, "");
+      return `https://youtube.com/${handle.startsWith("@") ? handle : `@${handle}`}`;
+    },
+    fromUrl: (url) => {
+      const match = String(url || "").match(/^https?:\/\/(?:www\.)?youtube\.com\/(@?[^/?#]+)/i);
+      return match ? match[1] : url || "";
+    }
+  },
+  custom: {
+    name: "Custom",
+    defaultLabel: "",
+    fieldLabel: "Destination URL",
+    placeholder: "https://...",
+    inputMode: "url",
+    toUrl: (raw) => normalizeWebUrl(raw),
+    fromUrl: (url) => url || ""
+  }
+};
+
+function normalizeWebUrl(raw) {
+  const val = raw.trim();
+  if (!val) return "";
+  return /^https?:\/\//i.test(val) ? val : `https://${val}`;
+}
+
+const DEFAULT_LABELS = new Set(Object.values(LINK_PRESETS).map((p) => p.defaultLabel).filter(Boolean));
+const QUICK_PRESET_KEYS = ["instagram", "whatsapp", "google_reviews", "google_maps", "website", "custom"];
+
+const types = Object.entries(LINK_PRESETS).map(([key, preset]) => [key, preset.name]);
 const emptyForm = { name: "", logoUrl: "", address: "", description: "", shopCode: "", active: true, links: [] };
 
 export default function BusinessForm() {
@@ -48,7 +158,13 @@ export default function BusinessForm() {
     api
       .get(`/businesses/${id}`)
       .then(({ data }) => {
-        if (!cancelled) setForm({ ...emptyForm, ...data, links: data.links || [] });
+        if (!cancelled) {
+          const loadedLinks = (data.links || []).map((link) => {
+            const preset = LINK_PRESETS[link.type] || LINK_PRESETS.custom;
+            return { ...link, rawInput: preset.fromUrl(link.url) };
+          });
+          setForm({ ...emptyForm, ...data, links: loadedLinks });
+        }
       })
       .catch((err) => {
         if (!cancelled) setError(err.response?.data?.message || "Could not load business");
@@ -91,6 +207,47 @@ export default function BusinessForm() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  function addPresetLink(type = "instagram") {
+    const preset = LINK_PRESETS[type] || LINK_PRESETS.custom;
+    change("links", [
+      ...form.links,
+      { label: preset.defaultLabel, type, url: "", rawInput: "", active: true }
+    ]);
+  }
+
+  function changeLinkType(index, nextType) {
+    const preset = LINK_PRESETS[nextType] || LINK_PRESETS.custom;
+    setForm((current) => ({
+      ...current,
+      links: current.links.map((link, i) => {
+        if (i !== index) return link;
+        const shouldAutoLabel = !link.label || DEFAULT_LABELS.has(link.label);
+        const nextRaw = link.rawInput ?? "";
+        return {
+          ...link,
+          type: nextType,
+          label: shouldAutoLabel ? preset.defaultLabel : link.label,
+          url: preset.toUrl(nextRaw)
+        };
+      })
+    }));
+  }
+
+  function changeLinkInput(index, rawValue) {
+    setForm((current) => ({
+      ...current,
+      links: current.links.map((link, i) => {
+        if (i !== index) return link;
+        const preset = LINK_PRESETS[link.type] || LINK_PRESETS.custom;
+        return {
+          ...link,
+          rawInput: rawValue,
+          url: preset.toUrl(rawValue)
+        };
+      })
+    }));
+  }
+
   function changeLink(index, key, value) {
     setForm((current) => ({
       ...current,
@@ -119,14 +276,22 @@ export default function BusinessForm() {
       setError("Shop ID must contain exactly 4 digits");
       return;
     }
+    const payload = {
+      ...form,
+      links: form.links.map(({ rawInput: _raw, ...rest }) => rest)
+    };
     setSaving(true);
     try {
       if (editing) {
-        const { data } = await api.put(`/businesses/${id}`, form);
-        setForm({ ...emptyForm, ...data, links: data.links || [] });
+        const { data } = await api.put(`/businesses/${id}`, payload);
+        const reloadedLinks = (data.links || []).map((link) => {
+          const preset = LINK_PRESETS[link.type] || LINK_PRESETS.custom;
+          return { ...link, rawInput: preset.fromUrl(link.url) };
+        });
+        setForm({ ...emptyForm, ...data, links: reloadedLinks });
         setNotice("Shop details saved successfully.");
       } else {
-        const { data } = await api.post("/businesses", form);
+        const { data } = await api.post("/businesses", payload);
         navigate(`/admin/businesses/${data.businessId}`, { replace: true, state: { created: true } });
       }
     } catch (err) {
@@ -166,25 +331,25 @@ export default function BusinessForm() {
 
   return (
     <>
+      <Link to="/admin/businesses" className="back-link">
+        <ArrowLeft size={15} aria-hidden="true" />
+        <span>Back to businesses</span>
+      </Link>
+
       <div className="page-heading">
         <div>
-          <Link to="/admin/businesses" className="back-link">
-            <ArrowLeft size={15} aria-hidden="true" />
-            <span>Back to businesses</span>
-          </Link>
-          <span className="eyebrow">{editing ? "Shop Configuration" : "Admin Shop Onboarding"}</span>
           <h1>{editing ? form.name : "Register a new shop"}</h1>
-          <p>Register the shop, assign its unique ID, add business links, and prepare QR/NFC access.</p>
+          <p>Manage shop details, public links, 4-digit ID, and QR/NFC handover.</p>
         </div>
       </div>
 
       <form onSubmit={submit} className="form-layout">
         <div className="form-main">
-          <section className="panel form-panel">
+          <section className="card">
             <div className="panel-head">
               <div>
                 <h2>1. Shop details</h2>
-                <p>These details appear on the customer&apos;s public shop page.</p>
+                <p>Displayed on the customer&apos;s public profile page.</p>
               </div>
             </div>
             <div className="fields-grid">
@@ -233,91 +398,105 @@ export default function BusinessForm() {
             </div>
           </section>
 
-          <section className="panel form-panel">
+          <section className="card">
             <div className="panel-head">
               <div>
                 <h2>2. Business links</h2>
-                <p>Displayed after a customer scans this shop&apos;s QR or taps its NFC tag.</p>
+                <p>Tap a preset to add a link — just enter a username or phone number and the URL builds automatically.</p>
               </div>
-              <button
-                type="button"
-                className="btn secondary small"
-                onClick={() => change("links", [...form.links, { ...blankLink }])}
-              >
-                <Plus size={15} aria-hidden="true" />
-                <span>Add link</span>
-              </button>
+            </div>
+
+            <div className="preset-bar" aria-label="Quick add link presets">
+              {QUICK_PRESET_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => addPresetLink(key)}
+                >
+                  <Plus size={13} aria-hidden="true" />
+                  <span>{LINK_PRESETS[key].name}</span>
+                </button>
+              ))}
             </div>
 
             {form.links.length === 0 ? (
               <div className="empty-inline">
-                No links added. Add Google Reviews, WhatsApp, Instagram, Maps, website, or other destinations.
+                No links added yet. Tap Instagram, WhatsApp, or any preset above to add one in seconds.
               </div>
             ) : (
-              form.links.map((link, index) => (
-                <div className="link-editor" key={link._id || index}>
-                  <div className="link-editor-top">
-                    <b>Business link {index + 1}</b>
-                    <button
-                      type="button"
-                      className="danger-icon"
-                      aria-label={`Remove link ${index + 1}`}
-                      onClick={() => change("links", form.links.filter((_, i) => i !== index))}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div className="fields-grid">
-                    <label>
-                      Platform
-                      <select
-                        value={link.type || "custom"}
-                        onChange={(e) => changeLink(index, "type", e.target.value)}
+              form.links.map((link, index) => {
+                const preset = LINK_PRESETS[link.type] || LINK_PRESETS.custom;
+                const displayInput = link.rawInput !== undefined ? link.rawInput : preset.fromUrl(link.url);
+                return (
+                  <div className="link-editor" key={link._id || index}>
+                    <div className="link-editor-top">
+                      <b>
+                        {preset.name} link {index + 1}
+                      </b>
+                      <button
+                        type="button"
+                        className="danger-icon"
+                        aria-label={`Remove link ${index + 1}`}
+                        onClick={() => change("links", form.links.filter((_, i) => i !== index))}
                       >
-                        {types.map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Display name
-                      <input
-                        value={link.label || ""}
-                        onChange={(e) => changeLink(index, "label", e.target.value)}
-                        required
-                        maxLength={80}
-                        placeholder="e.g. Write a Google Review"
-                      />
-                    </label>
-                    <label className="span-2">
-                      Destination URL
-                      <input
-                        type="url"
-                        spellCheck={false}
-                        value={link.url || ""}
-                        onChange={(e) => changeLink(index, "url", e.target.value)}
-                        required
-                        placeholder="https://..."
-                      />
-                    </label>
-                    <label className="checkbox-label">
-                      <input
-                        type="checkbox"
-                        checked={link.active !== false}
-                        onChange={(e) => changeLink(index, "active", e.target.checked)}
-                      />
-                      <span>Show this link to customers</span>
-                    </label>
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div className="fields-grid">
+                      <label>
+                        Platform
+                        <select
+                          value={link.type || "custom"}
+                          onChange={(e) => changeLinkType(index, e.target.value)}
+                        >
+                          {types.map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Display name
+                        <input
+                          value={link.label || ""}
+                          onChange={(e) => changeLink(index, "label", e.target.value)}
+                          required
+                          maxLength={80}
+                          placeholder={preset.defaultLabel || "e.g. Write a Google Review"}
+                        />
+                      </label>
+                      <label className="span-2">
+                        {preset.fieldLabel}
+                        <input
+                          type={preset.inputMode === "url" ? "url" : "text"}
+                          inputMode={preset.inputMode}
+                          spellCheck={false}
+                          value={displayInput}
+                          onChange={(e) => changeLinkInput(index, e.target.value)}
+                          required
+                          placeholder={preset.placeholder}
+                        />
+                        {link.url && <span className="url-preview">Link: {link.url}</span>}
+                      </label>
+                      <label className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={link.active !== false}
+                          onChange={(e) => changeLink(index, "active", e.target.checked)}
+                        />
+                        <span>Show this link to customers</span>
+                      </label>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </section>
 
           {editing && (
-            <section className="panel form-panel">
+            <section className="card">
               <div className="panel-head">
                 <div>
                   <h2>4. QR code &amp; NFC configuration</h2>
@@ -326,19 +505,18 @@ export default function BusinessForm() {
               </div>
               <div className="handover-grid">
                 <div className="qr-preview-box">
-                  <div className="qr-preview-title">
-                    <QrCode size={17} aria-hidden="true" />
-                    <span>Shop-specific QR code</span>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontWeight: 700, fontSize: 13 }}>
+                    <QrCode size={16} aria-hidden="true" />
+                    <span>Shop QR code</span>
                   </div>
                   {qrDataUrl ? (
                     <img className="shop-qr-image" src={qrDataUrl} alt={`QR code for ${form.name}`} />
                   ) : (
                     <div className="empty-inline">Generating QR code…</div>
                   )}
-                  <p className="note">Scan this QR to open this shop&apos;s public page and active business links.</p>
                   <button
                     type="button"
-                    className="btn secondary full"
+                    className="btn secondary small full"
                     disabled={!qrDataUrl}
                     onClick={downloadQr}
                   >
@@ -348,16 +526,18 @@ export default function BusinessForm() {
                 </div>
 
                 <div className="handover-details">
-                  <div className="owner-id-card">
-                    <small>SHOP ID TO GIVE THE OWNER</small>
-                    <strong>{form.shopCode}</strong>
+                  <div className="identify-info">
+                    <div>
+                      <small>SHOP ID FOR OWNER</small>
+                      <strong>{form.shopCode}</strong>
+                    </div>
                     <button
                       type="button"
                       className="btn secondary small"
                       onClick={() => copyText(form.shopCode, "shopCode")}
                     >
                       <Copy size={14} aria-hidden="true" />
-                      <span>{copied === "shopCode" ? "Copied" : "Copy Shop ID"}</span>
+                      <span>{copied === "shopCode" ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
 
@@ -384,13 +564,9 @@ export default function BusinessForm() {
                   </div>
 
                   <div className="nfc-instructions">
-                    <Smartphone size={17} aria-hidden="true" />
+                    <Smartphone size={16} aria-hidden="true" />
                     <div>
-                      <b>Program the NFC tag</b>
-                      <p>
-                        Copy the NFC URL, write it to the shop&apos;s NFC tag with an NFC-writing app, then test it by
-                        tapping with another phone.
-                      </p>
+                      <b>Program NFC tag:</b> Copy the NFC URL into an NFC-writing app on your phone and test with a tap.
                     </div>
                   </div>
 
@@ -405,13 +581,16 @@ export default function BusinessForm() {
         </div>
 
         <aside className="form-side">
-          <section className="panel sticky-panel">
+          <section className="card sticky-panel">
             <h3>3. Shop ID &amp; activation</h3>
-            <p className="muted">Assign a unique 4-digit number. Leave it blank to generate one automatically.</p>
+            <p className="muted" style={{ margin: 0 }}>
+              Assign a unique 4-digit ID or leave blank to auto-generate.
+            </p>
 
-            <label className="field-label">
-              Unique 4-digit shop ID
+            <div className="field-group">
+              <label htmlFor="shop-code-input">4-digit shop ID</label>
               <input
+                id="shop-code-input"
                 name="shopCode"
                 type="text"
                 className="shop-code-field"
@@ -423,9 +602,9 @@ export default function BusinessForm() {
                 value={form.shopCode || ""}
                 disabled={editing}
                 onChange={(e) => change("shopCode", e.target.value.replace(/\D/g, "").slice(0, 4))}
-                placeholder="e.g. 1024"
+                placeholder="1024"
               />
-            </label>
+            </div>
 
             {!editing && (
               <button
@@ -435,7 +614,7 @@ export default function BusinessForm() {
                 disabled={generatingCode}
               >
                 <RefreshCw size={14} aria-hidden="true" />
-                <span>{generatingCode ? "Generating…" : "Generate unique shop ID"}</span>
+                <span>{generatingCode ? "Generating…" : "Generate unique ID"}</span>
               </button>
             )}
 
@@ -449,8 +628,6 @@ export default function BusinessForm() {
               />
               <span>Shop is active</span>
             </label>
-
-            <p className="note">Inactive shops are hidden from customers, even if their QR or NFC URL is scanned.</p>
 
             {error && (
               <div className="error-box" role="alert">

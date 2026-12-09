@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { QrCode, LockKeyhole, ArrowRight, Eye, EyeOff, AlertCircle } from "lucide-react";
+import { LockKeyhole, ArrowRight, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import BrandMark from "../components/BrandMark";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -20,91 +21,88 @@ export default function Login() {
       await login(email, password);
       navigate("/admin");
     } catch (err) {
-      setError(err.response?.data?.message || "Unable to sign in. Check your email and password.");
+      setError(err.response?.data?.message || "Invalid email or password.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="login-page">
-      <div className="login-card">
-        <div className="brand centered">
-          <div className="brand-mark" aria-hidden="true">
-            <QrCode size={20} />
-          </div>
-          <div>
+    <main className="bento-shell">
+      <div className="bento-stack">
+        <div className="bento-topbar">
+          <div className="brand">
+            <BrandMark size={22} />
             <b>SmartQR</b>
-            <small>Business connections, simplified</small>
           </div>
+          <span className="bento-pill">Admin</span>
         </div>
 
-        <div className="login-heading">
-          <span className="eyebrow">Admin Access</span>
+        <section className="bento-card bento-hero">
+          <div className="bento-hero-badge" aria-hidden="true">
+            <LockKeyhole size={24} />
+          </div>
           <h1>Welcome back</h1>
-          <p>Sign in to manage your business network.</p>
-        </div>
+          <p>Sign in to manage businesses, QR codes, and NFC links.</p>
 
-        <form onSubmit={submit} className="form-stack">
-          <div className="field-group">
-            <label htmlFor="admin-email">Email address</label>
-            <input
-              id="admin-email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              spellCheck={false}
-              enterKeyHint="next"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@example.com"
-              required
-            />
-          </div>
-
-          <div className="field-group">
-            <label htmlFor="admin-password">Password</label>
-            <div className="password-wrap">
+          <form onSubmit={submit} className="form-stack">
+            <div className="field-group">
+              <label htmlFor="admin-email">Email address</label>
               <input
-                id="admin-password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                enterKeyHint="done"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter admin password"
+                id="admin-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@example.com"
                 required
               />
-              <button
-                type="button"
-                className="password-toggle"
-                aria-pressed={showPassword}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onClick={() => setShowPassword((prev) => !prev)}
-              >
-                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-              </button>
             </div>
-          </div>
 
-          {error && (
-            <div className="error-box" role="alert">
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>{error}</span>
+            <div className="field-group">
+              <label htmlFor="admin-password">Password</label>
+              <div className="password-wrap">
+                <input
+                  id="admin-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  enterKeyHint="done"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter admin password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-pressed={showPassword}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
-          )}
 
-          <button type="submit" className="btn primary full" disabled={loading}>
-            {loading ? "Signing in..." : "Sign in"}
-            <ArrowRight size={17} aria-hidden="true" />
-          </button>
-        </form>
+            {error && (
+              <div className="error-box" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
 
-        <div className="login-foot">
-          <LockKeyhole size={14} aria-hidden="true" />
-          <span>Secure administrator access</span>
-        </div>
+            <button type="submit" className="btn primary full" disabled={loading}>
+              <span>{loading ? "Signing in..." : "Sign in"}</span>
+              <ArrowRight size={17} aria-hidden="true" />
+            </button>
+          </form>
+        </section>
+
+        <div className="bento-footer">Protected administrator workspace</div>
       </div>
     </main>
   );
