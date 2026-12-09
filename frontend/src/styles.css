@@ -207,6 +207,17 @@
     color: var(--text-primary);
   }
 
+  .btn.danger {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    border-color: var(--danger-border);
+  }
+
+  .btn.danger:hover:not(:disabled) {
+    background: #ffe4e6;
+    border-color: #fda4af;
+  }
+
   .btn.small {
     min-block-size: 36px;
     padding: 0 12px;

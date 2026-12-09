@@ -147,6 +147,8 @@ export default function BusinessForm() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [loading, setLoading] = useState(editing);
   const [generatingCode, setGeneratingCode] = useState(false);
   const [copied, setCopied] = useState("");
@@ -319,6 +321,19 @@ export default function BusinessForm() {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
+  }
+
+  async function deleteBusiness() {
+    setDeleting(true);
+    setError("");
+    try {
+      await api.delete(`/businesses/${id}`);
+      navigate("/admin/businesses", { replace: true });
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not delete shop");
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
   }
 
   if (loading) {
@@ -653,6 +668,47 @@ export default function BusinessForm() {
             <Link to="/admin/businesses" className="btn text-button full">
               Back to shops
             </Link>
+
+            {editing && (
+              <div style={{ borderTop: "1px solid var(--border)", paddingTop: 14, display: "grid", gap: 8 }}>
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    className="btn danger full"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                    <span>Delete business</span>
+                  </button>
+                ) : (
+                  <>
+                    <p className="muted" style={{ margin: 0, color: "var(--danger-text)", fontWeight: 500 }}>
+                      Permanently delete {form.name} and its scan history?
+                    </p>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn secondary small"
+                        style={{ flex: 1 }}
+                        disabled={deleting}
+                        onClick={() => setConfirmDelete(false)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="btn danger small"
+                        style={{ flex: 1 }}
+                        disabled={deleting}
+                        onClick={deleteBusiness}
+                      >
+                        {deleting ? "Deleting…" : "Confirm"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </section>
         </aside>
       </form>
