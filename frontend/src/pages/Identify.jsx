@@ -24,7 +24,10 @@ export default function Identify() {
       const { data } = await api.post("/public/verify-code", { code });
       navigate(`/business/${data.businessId}`, { state: { business: data } });
     } catch (err) {
-      setError(err.response?.data?.message || "Shop not found. Check the 4-digit ID and try again.");
+      const msg = !err.response
+        ? "Cannot reach the API server. Make sure the backend is running."
+        : err.response?.data?.message || "Shop not found. Check the 4-digit ID and try again.";
+      setError(msg);
       inputRef.current?.focus();
     } finally {
       setLoading(false);

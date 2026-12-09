@@ -330,6 +330,7 @@
   .main-area {
     margin-inline-start: 248px;
     inline-size: calc(100% - 248px);
+    min-inline-size: 0;
     min-block-size: 100dvh;
     display: flex;
     flex-direction: column;
@@ -347,6 +348,16 @@
     position: sticky;
     inset-block-start: 0;
     z-index: 10;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-brand {
+    display: none;
   }
 
   .topbar-title {
@@ -1501,34 +1512,65 @@
 }
 
 @media (max-width: 760px) {
+  .app-shell {
+    overflow-x: clip;
+  }
+
+  /* Bottom navigation bar on phone — frees full width for content */
   .sidebar {
-    inline-size: 64px;
-    padding: 16px 8px;
+    inset: auto 0 0 0;
+    inline-size: 100%;
+    block-size: 62px;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    border-inline-end: 0;
+    border-block-start: 1px solid var(--border);
+    box-shadow: 0 -2px 12px rgb(15 23 42 / 0.06);
   }
 
-  .sidebar .brand {
-    justify-content: center;
-    padding: 0 0 20px;
-  }
-
-  .sidebar .brand > div,
-  .side-label,
-  .nav-link span {
+  .sidebar .brand,
+  .side-label {
     display: none;
   }
 
+  .nav-list,
+  .side-bottom {
+    display: contents;
+  }
+
   .nav-link {
+    flex: 1;
+    flex-direction: column;
     justify-content: center;
-    padding: 0;
+    gap: 2px;
+    min-block-size: 48px;
+    padding: 4px 2px;
+    font-size: 11px;
+    border-radius: 10px;
+  }
+
+  .nav-link span {
+    display: block;
+    font-size: 10px;
+    line-height: 1.1;
   }
 
   .main-area {
-    margin-inline-start: 64px;
-    inline-size: calc(100% - 64px);
+    margin-inline-start: 0;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding-block-end: 74px;
   }
 
   .topbar {
+    block-size: 56px;
     padding-inline: 16px;
+  }
+
+  .mobile-brand {
+    display: inline-flex;
   }
 
   .page-content {
@@ -1537,10 +1579,51 @@
 
   .page-heading {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+    gap: 12px;
+    margin-block-end: 18px;
   }
 
-  .stats-grid,
+  .page-heading h1 {
+    font-size: 24px;
+  }
+
+  .page-heading .btn {
+    inline-size: 100%;
+  }
+
+  /* Compact 3-up KPI row on mobile so Recent businesses is visible above the fold */
+  .stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-block-end: 16px;
+  }
+
+  .stat-card {
+    padding: 12px;
+    gap: 4px;
+    border-radius: var(--radius-md);
+  }
+
+  .stat-icon,
+  .stat-card small {
+    display: none;
+  }
+
+  .stat-head span {
+    font-size: 11px;
+  }
+
+  .stat-card strong {
+    font-size: 22px;
+  }
+
+  .card {
+    padding: 16px;
+    border-radius: var(--radius-md);
+    min-inline-size: 0;
+  }
+
   .fields-grid,
   .handover-grid {
     grid-template-columns: 1fr;
@@ -1548,5 +1631,14 @@
 
   .span-2 {
     grid-column: auto;
+  }
+
+  .identify-info {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .identify-info .btn {
+    inline-size: 100%;
   }
 }

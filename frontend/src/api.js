@@ -1,8 +1,9 @@
 import axios from "axios";
 
-export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const configuredApiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 const configuredPublicBase = import.meta.env.VITE_PUBLIC_BASE_URL?.trim();
 const browserOrigin = window.location.origin;
+const browserHost = window.location.hostname;
 const isLocalhost = (value) => {
   try {
     return ["localhost", "127.0.0.1", "::1"].includes(new URL(value).hostname);
@@ -10,6 +11,15 @@ const isLocalhost = (value) => {
     return false;
   }
 };
+const isPrivateLanHost = (host) =>
+  /^192\.168\.\d+\.\d+$/.test(host) ||
+  /^10\.\d+\.\d+\.\d+$/.test(host) ||
+  /^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(host);
+
+export const API_URL =
+  isLocalhost(configuredApiUrl) && isPrivateLanHost(browserHost)
+    ? configuredApiUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1|\[::1\])/, `$1${browserHost}`)
+    : configuredApiUrl;
 
 // A local development URL can be baked into a production Vite build. In that
 // case, use the deployed site's actual origin for universal, QR, and NFC URLs.
