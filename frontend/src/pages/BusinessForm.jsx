@@ -136,8 +136,20 @@ function normalizeWebUrl(raw) {
 const DEFAULT_LABELS = new Set(Object.values(LINK_PRESETS).map((p) => p.defaultLabel).filter(Boolean));
 const QUICK_PRESET_KEYS = ["instagram", "whatsapp", "google_reviews", "google_maps", "website", "custom"];
 
+const SHOP_CATEGORIES = [
+  ["", "Auto-detect from name"],
+  ["salon", "Salon & Beauty"],
+  ["food", "Cafe & Restaurant"],
+  ["clinic", "Clinic & Medical"],
+  ["retail", "Shop & Boutique"],
+  ["fitness", "Gym & Fitness"],
+  ["education", "Academy & Coaching"],
+  ["repair", "Repair & Service"],
+  ["other", "Other local business"]
+];
+
 const types = Object.entries(LINK_PRESETS).map(([key, preset]) => [key, preset.name]);
-const emptyForm = { name: "", logoUrl: "", address: "", description: "", shopCode: "", active: true, links: [] };
+const emptyForm = { name: "", logoUrl: "", address: "", description: "", category: "", services: "", shopCode: "", active: true, links: [] };
 
 export default function BusinessForm() {
   const { id } = useParams();
@@ -425,6 +437,30 @@ export default function BusinessForm() {
                   value={form.description || ""}
                   onChange={(e) => change("description", e.target.value)}
                   placeholder="A short introduction for customers"
+                />
+              </label>
+              <label>
+                Business category
+                <select
+                  name="category"
+                  value={form.category || ""}
+                  onChange={(e) => change("category", e.target.value)}
+                >
+                  {SHOP_CATEGORIES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Main services (for reviews)
+                <input
+                  name="services"
+                  maxLength={200}
+                  value={form.services || ""}
+                  onChange={(e) => change("services", e.target.value)}
+                  placeholder="e.g. haircut, bridal makeup, facial"
                 />
               </label>
             </div>

@@ -26,6 +26,8 @@ function serializePublicBusiness(business) {
     logoUrl: business.logoUrl,
     address: business.address,
     description: business.description,
+    category: business.category || "",
+    services: business.services || "",
     links: business.links.filter((link) => link.active).map(({ label, type, url }) => ({ label, type, url }))
   };
 }

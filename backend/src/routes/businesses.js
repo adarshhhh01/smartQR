@@ -31,7 +31,7 @@ router.get("/", requireAdmin, async (req, res) => {
 
 router.post("/", requireAdmin, async (req, res) => {
   const {
-    name, logoUrl = "", address = "", description = "", links = [], shopCode,
+    name, logoUrl = "", address = "", description = "", category = "", services = "", links = [], shopCode,
     active = true
   } = req.body || {};
 
@@ -42,6 +42,8 @@ router.post("/", requireAdmin, async (req, res) => {
   if (typeof active !== "boolean") return res.status(400).json({ message: "Activation status must be true or false" });
   if (typeof address !== "string" || address.length > 300) return res.status(400).json({ message: "Address must be 300 characters or fewer" });
   if (typeof description !== "string" || description.length > 500) return res.status(400).json({ message: "Description must be 500 characters or fewer" });
+  if (typeof category !== "string" || category.length > 60) return res.status(400).json({ message: "Category must be 60 characters or fewer" });
+  if (typeof services !== "string" || services.length > 200) return res.status(400).json({ message: "Services must be 200 characters or fewer" });
   if (typeof logoUrl !== "string" || (logoUrl && !validUrl(logoUrl))) {
     return res.status(400).json({ message: "Logo must be a valid http(s) URL" });
   }
@@ -74,6 +76,8 @@ router.post("/", requireAdmin, async (req, res) => {
       name: name.trim(), logoUrl: logoUrl.trim(),
       address: typeof address === "string" ? address.trim() : "",
       description: typeof description === "string" ? description.trim() : "",
+      category: typeof category === "string" ? category.trim() : "",
+      services: typeof services === "string" ? services.trim() : "",
       links: normalizedLinks, active: active !== false
     });
     return res.status(201).json(business);
@@ -95,10 +99,12 @@ router.get("/:id", requireAdmin, async (req, res) => {
 router.put("/:id", requireAdmin, async (req, res) => {
   const business = await Business.findOne({ businessId: req.params.id });
   if (!business) return res.status(404).json({ message: "Business not found" });
-  const { name, logoUrl, address, description, links, active, shopCode } = req.body || {};
+  const { name, logoUrl, address, description, category, services, links, active, shopCode } = req.body || {};
   if (name !== undefined && (typeof name !== "string" || !name.trim() || name.trim().length > 120)) return res.status(400).json({ message: "Business name must contain 1–120 characters" });
   if (address !== undefined && (typeof address !== "string" || address.length > 300)) return res.status(400).json({ message: "Address must be 300 characters or fewer" });
   if (description !== undefined && (typeof description !== "string" || description.length > 500)) return res.status(400).json({ message: "Description must be 500 characters or fewer" });
+  if (category !== undefined && (typeof category !== "string" || category.length > 60)) return res.status(400).json({ message: "Category must be 60 characters or fewer" });
+  if (services !== undefined && (typeof services !== "string" || services.length > 200)) return res.status(400).json({ message: "Services must be 200 characters or fewer" });
   if (active !== undefined && typeof active !== "boolean") return res.status(400).json({ message: "Activation status must be true or false" });
   if (shopCode !== undefined && String(shopCode) !== business.shopCode) {
     const nextCode = String(shopCode).trim();
@@ -115,6 +121,8 @@ router.put("/:id", requireAdmin, async (req, res) => {
   }
   if (address !== undefined) business.address = address.trim();
   if (description !== undefined) business.description = description.trim();
+  if (category !== undefined) business.category = category.trim();
+  if (services !== undefined) business.services = services.trim();
   if (active !== undefined) business.active = Boolean(active);
   if (links !== undefined) {
     if (!Array.isArray(links) || links.length > 30) return res.status(400).json({ message: "Links must be an array containing no more than 30 items" });
