@@ -110,7 +110,7 @@ export default function Login() {
           </form>
         </section>
 
-        <div className="bento-footer">Protected administrator workspace</div>
+        <div className="bento-footer"> Protected administrator workspace </div>
       </div>
     </main>
   );
