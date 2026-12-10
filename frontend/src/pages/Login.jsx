@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { LockKeyhole, ArrowRight, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import BrandMark from "../components/BrandMark";
@@ -10,8 +10,12 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { token, verifying, verified, login } = useAuth();
   const navigate = useNavigate();
+
+  if (!verifying && verified && token) {
+    return <Navigate to="/admin" replace />;
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -21,7 +25,11 @@ export default function Login() {
       await login(email, password);
       navigate("/admin");
     } catch (err) {
-      setError(err.response?.data?.message || "Invalid email or password.");
+      setError(
+        !err.response
+          ? "Cannot reach the API server. Make sure the backend is running."
+          : err.response?.data?.message || "Invalid email or password."
+      );
     } finally {
       setLoading(false);
     }

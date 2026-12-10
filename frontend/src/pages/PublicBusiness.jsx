@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   Instagram,
   MessageCircle,
@@ -29,10 +29,19 @@ const icons = {
 
 export default function PublicBusiness({ method }) {
   const { businessId } = useParams();
-  const [business, setBusiness] = useState(null);
+  const location = useLocation();
+  const preloaded = method === "direct" ? location.state?.business : null;
+  const [business, setBusiness] = useState(preloaded || null);
   const [error, setError] = useState("");
+  const [logoFailed, setLogoFailed] = useState(false);
 
   useEffect(() => {
+    setLogoFailed(false);
+    if (preloaded && preloaded.businessId === businessId) {
+      setBusiness(preloaded);
+      setError("");
+      return;
+    }
     let cancelled = false;
     const endpoint =
       method === "qr"
@@ -53,7 +62,7 @@ export default function PublicBusiness({ method }) {
     return () => {
       cancelled = true;
     };
-  }, [businessId, method]);
+  }, [businessId, method, preloaded]);
 
   if (error) {
     return (
@@ -107,13 +116,11 @@ export default function PublicBusiness({ method }) {
 
         <header className="bento-card profile-banner">
           <div className="profile-avatar">
-            {business.logoUrl ? (
+            {business.logoUrl && !logoFailed ? (
               <img
                 src={business.logoUrl}
                 alt={`${business.name} logo`}
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
+                onError={() => setLogoFailed(true)}
               />
             ) : (
               <span aria-hidden="true">{business.name?.[0]}</span>

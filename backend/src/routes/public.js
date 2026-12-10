@@ -4,33 +4,53 @@ import Business from "../models/Business.js";
 import Scan from "../models/Scan.js";
 
 const router = Router();
-const codeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { message: "Too many attempts. Please try again later." } });
+const codeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many attempts. Please try again later." }
+});
+const scanLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many requests. Please slow down." }
+});
 
-async function recordAndReturn(req, res, business, method) {
-  if (!business || !business.active) return res.status(404).json({ message: "Business not found or inactive" });
-  business.scans = (business.scans || 0) + 1;
-  await business.save();
-  await Scan.create({ businessId: business.businessId, method, userAgent: req.get("user-agent") || "" });
-  res.json({
+function serializePublicBusiness(business) {
+  return {
     businessId: business.businessId,
     name: business.name,
     logoUrl: business.logoUrl,
     address: business.address,
     description: business.description,
-    links: business.links.filter(link => link.active).map(({ label, type, url }) => ({ label, type, url }))
-  });
+    links: business.links.filter((link) => link.active).map(({ label, type, url }) => ({ label, type, url }))
+  };
+}
+
+async function recordAndReturn(req, res, query, method) {
+  const business = await Business.findOneAndUpdate(
+    { ...query, active: true },
+    [{ $set: { scans: { $add: [{ $ifNull: ["$scans", 0] }, 1] } } }],
+    { new: true }
+  );
+  if (!business) return res.status(404).json({ message: "Business not found or inactive" });
+
+  const userAgent = String(req.get("user-agent") || "").slice(0, 512);
+  await Scan.create({ businessId: business.businessId, method, userAgent });
+  return res.json(serializePublicBusiness(business));
 }
 
 // QR code contains a shop-specific URL pointing to the frontend /qr/:businessId.
-router.get("/qr/:businessId", async (req, res) => {
-  const business = await Business.findOne({ businessId: req.params.businessId });
-  return recordAndReturn(req, res, business, "qr");
+router.get("/qr/:businessId", scanLimiter, async (req, res) => {
+  return recordAndReturn(req, res, { businessId: req.params.businessId }, "qr");
 });
 
 // NFC tag contains a shop-specific URL pointing to the frontend /nfc/:businessId.
-router.get("/nfc/:businessId", async (req, res) => {
-  const business = await Business.findOne({ businessId: req.params.businessId });
-  return recordAndReturn(req, res, business, "nfc");
+router.get("/nfc/:businessId", scanLimiter, async (req, res) => {
+  return recordAndReturn(req, res, { businessId: req.params.businessId }, "nfc");
 });
 
 // Read-only profile fetch used when a customer refreshes a code-lookup page.
@@ -38,18 +58,14 @@ router.get("/nfc/:businessId", async (req, res) => {
 router.get("/business/:businessId", async (req, res) => {
   const business = await Business.findOne({ businessId: req.params.businessId, active: true });
   if (!business) return res.status(404).json({ message: "Business not found or inactive" });
-  return res.json({
-    businessId: business.businessId, name: business.name, logoUrl: business.logoUrl,
-    address: business.address, description: business.description,
-    links: business.links.filter(link => link.active).map(({ label, type, url }) => ({ label, type, url }))
-  });
+  return res.json(serializePublicBusiness(business));
 });
 
 router.post("/verify-code", codeLimiter, async (req, res) => {
-  const code = String(req.body.code || "").trim();
+  const { code: rawCode = "" } = req.body || {};
+  const code = String(rawCode).trim();
   if (!/^\d{4}$/.test(code)) return res.status(400).json({ message: "Enter a valid 4-digit shop code" });
-  const business = await Business.findOne({ shopCode: code });
-  return recordAndReturn(req, res, business, "code");
+  return recordAndReturn(req, res, { shopCode: code }, "code");
 });
 
 export default router;

@@ -55,7 +55,8 @@ app.use("/api/public", publicRoutes);
 app.use((req, res) => res.status(404).json({ message: "API endpoint not found" }));
 app.use((err, _req, res, _next) => {
   console.error("API error:", err);
-  const status = err.status || (err.message?.startsWith("CORS blocked") ? 403 : 500);
+  const isValidation = err.name === "ValidationError" || err.name === "CastError";
+  const status = err.status || (err.message?.startsWith("CORS blocked") ? 403 : isValidation ? 400 : 500);
   res.status(status).json({ message: status === 500 ? "Internal server error" : err.message });
 });
 
@@ -70,10 +71,17 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 }
 
 connectDB()
-  .then(() => app.listen(port, "0.0.0.0", () => {
-    console.log(`SmartQR API listening on http://localhost:${port}`);
-    console.log(`Allowed frontend origins: ${allowedOrigins.join(", ")}`);
-  }))
+  .then(() => {
+    const server = app.listen(port, "0.0.0.0", () => {
+      console.log(`SmartQR API listening on http://localhost:${port}`);
+      console.log(`Allowed frontend origins: ${allowedOrigins.join(", ")}`);
+    });
+    const shutdown = () => {
+      server.close(() => process.exit(0));
+    };
+    process.on("SIGINT", shutdown);
+    process.on("SIGTERM", shutdown);
+  })
   .catch((error) => {
     console.error("Database connection failed:", error.message);
     process.exit(1);

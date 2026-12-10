@@ -1,4 +1,5 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import Business from "../models/Business.js";
 import Scan from "../models/Scan.js";
 import { requireAdmin } from "../middleware/auth.js";
@@ -107,11 +108,13 @@ router.put("/:id", requireAdmin, async (req, res) => {
   }
   if (name !== undefined) business.name = name.trim();
   if (logoUrl !== undefined) {
-    if (logoUrl && !validUrl(logoUrl)) return res.status(400).json({ message: "Logo must be a valid http(s) URL" });
-    business.logoUrl = logoUrl;
+    if (typeof logoUrl !== "string" || (logoUrl.trim() && !validUrl(logoUrl.trim()))) {
+      return res.status(400).json({ message: "Logo must be a valid http(s) URL" });
+    }
+    business.logoUrl = logoUrl.trim();
   }
-  if (address !== undefined) business.address = address;
-  if (description !== undefined) business.description = description;
+  if (address !== undefined) business.address = address.trim();
+  if (description !== undefined) business.description = description.trim();
   if (active !== undefined) business.active = Boolean(active);
   if (links !== undefined) {
     if (!Array.isArray(links) || links.length > 30) return res.status(400).json({ message: "Links must be an array containing no more than 30 items" });
@@ -126,7 +129,9 @@ router.put("/:id", requireAdmin, async (req, res) => {
       }
       const type = link.type || "custom";
       if (!allowedTypes.includes(type)) return res.status(400).json({ message: `Unsupported link type: ${type}` });
-      normalized.push({ _id: link._id, label: link.label.trim(), type, url: link.url.trim(), active: link.active !== false });
+      const entry = { label: link.label.trim(), type, url: link.url.trim(), active: link.active !== false };
+      if (link._id && mongoose.isValidObjectId(link._id)) entry._id = link._id;
+      normalized.push(entry);
     }
     business.links = normalized;
   }

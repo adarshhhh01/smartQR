@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Plus, ArrowUpRight, Store, CheckCircle2, PauseCircle } from "lucide-react";
+import { Search, Plus, ArrowUpRight, Store, CheckCircle2, PauseCircle, AlertCircle } from "lucide-react";
 import api from "../api";
 
 export default function Businesses() {
@@ -8,20 +8,28 @@ export default function Businesses() {
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("all");
   const [loading, setLoading] = useState(true);
-
-  async function load() {
-    setLoading(true);
-    try {
-      const { data } = await api.get("/businesses", { params: { q } });
-      setRows(data);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const t = setTimeout(load, 250);
-    return () => clearTimeout(t);
+    const controller = new AbortController();
+    const t = setTimeout(async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const { data } = await api.get("/businesses", { params: { q }, signal: controller.signal });
+        setRows(data);
+      } catch (err) {
+        if (err.name !== "CanceledError" && err.code !== "ERR_CANCELED") {
+          setError(err.response?.data?.message || "Could not load businesses.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+    };
   }, [q]);
 
   const filtered = useMemo(() => {
@@ -80,6 +88,13 @@ export default function Businesses() {
             </div>
           </search>
         </div>
+
+        {error && (
+          <div className="error-box" role="alert" style={{ marginBottom: 16 }}>
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {loading ? (
           <div className="empty-state" role="status" aria-live="polite">

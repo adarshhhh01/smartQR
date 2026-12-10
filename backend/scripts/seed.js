@@ -5,19 +5,25 @@ import Admin from "../src/models/Admin.js";
 
 const { MONGODB_URI, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 const resetExistingPassword = process.argv.includes("--reset-password");
+const optional = process.argv.includes("--optional");
 
 function validateConfiguration() {
   if (!MONGODB_URI) throw new Error("MONGODB_URI is required in backend/.env.");
+  if (optional && (!ADMIN_EMAIL || !ADMIN_PASSWORD)) {
+    console.log("Skipping admin seed: ADMIN_EMAIL or ADMIN_PASSWORD not set.");
+    return false;
+  }
   if (!ADMIN_EMAIL || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ADMIN_EMAIL.trim())) {
     throw new Error("Set a valid ADMIN_EMAIL in backend/.env.");
   }
   if (!ADMIN_PASSWORD || ADMIN_PASSWORD.length < 12) {
     throw new Error("Set a unique ADMIN_PASSWORD of at least 12 characters in backend/.env.");
   }
+  return true;
 }
 
 async function seedAdmin() {
-  validateConfiguration();
+  if (!validateConfiguration()) return;
   await mongoose.connect(MONGODB_URI);
 
   const email = ADMIN_EMAIL.toLowerCase().trim();

@@ -12,9 +12,13 @@ function Protected({ children }) {
   const { token, verifying } = useAuth();
   if (verifying) {
     return (
-      <main className="public-shell">
-        <div className="public-card identify-card" role="status" aria-live="polite">
-          <p className="muted">Verifying administrator session…</p>
+      <main className="bento-shell">
+        <div className="bento-stack">
+          <div className="bento-card bento-hero" role="status" aria-live="polite">
+            <p className="muted" style={{ margin: 0 }}>
+              Verifying administrator session…
+            </p>
+          </div>
         </div>
       </main>
     );

@@ -16,6 +16,7 @@ const isPrivateLanHost = (host) =>
   /^10\.\d+\.\d+\.\d+$/.test(host) ||
   /^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(host);
 
+  
 export const API_URL =
   isLocalhost(configuredApiUrl) && isPrivateLanHost(browserHost)
     ? configuredApiUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1|\[::1\])/, `$1${browserHost}`)

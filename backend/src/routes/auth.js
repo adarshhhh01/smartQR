@@ -17,8 +17,9 @@ const loginLimiter = rateLimit({
 });
 
 router.post("/login", loginLimiter, async (req, res) => {
-  const email = String(req.body.email || "").toLowerCase().trim();
-  const password = String(req.body.password || "");
+  const { email: rawEmail = "", password: rawPassword = "" } = req.body || {};
+  const email = String(rawEmail).toLowerCase().trim();
+  const password = String(rawPassword);
   const admin = await Admin.findOne({ email });
   if (!admin || !(await bcrypt.compare(password, admin.password))) {
     return res.status(401).json({ message: "Invalid email or password" });

@@ -145,6 +145,7 @@ export default function BusinessForm() {
   const editing = Boolean(id);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -169,7 +170,7 @@ export default function BusinessForm() {
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(err.response?.data?.message || "Could not load business");
+        if (!cancelled) setLoadError(err.response?.data?.message || "Could not load business");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -344,6 +345,20 @@ export default function BusinessForm() {
     );
   }
 
+  if (loadError) {
+    return (
+      <section className="card">
+        <div className="error-box" role="alert" style={{ marginBottom: 14 }}>
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{loadError}</span>
+        </div>
+        <Link to="/admin/businesses" className="btn secondary small">
+          Back to businesses
+        </Link>
+      </section>
+    );
+  }
+
   return (
     <>
       <Link to="/admin/businesses" className="back-link">
@@ -395,6 +410,7 @@ export default function BusinessForm() {
                 <textarea
                   name="address"
                   rows="2"
+                  maxLength={300}
                   value={form.address || ""}
                   onChange={(e) => change("address", e.target.value)}
                   placeholder="Shop address"
@@ -405,6 +421,7 @@ export default function BusinessForm() {
                 <textarea
                   name="description"
                   rows="2"
+                  maxLength={500}
                   value={form.description || ""}
                   onChange={(e) => change("description", e.target.value)}
                   placeholder="A short introduction for customers"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Store, Activity, ScanLine, Plus, ArrowUpRight, Copy, Check, CheckCircle2, PauseCircle } from "lucide-react";
+import { Store, Activity, ScanLine, Plus, ArrowUpRight, Copy, Check, CheckCircle2, PauseCircle, AlertCircle } from "lucide-react";
 import QRCode from "qrcode";
 import api, { PUBLIC_BASE } from "../api";
 
@@ -8,19 +8,26 @@ export default function Dashboard() {
   const [stats, setStats] = useState({ businesses: 0, active: 0, scans: 0 });
   const [recent, setRecent] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState("");
+  const [copyError, setCopyError] = useState("");
   const [universalQr, setUniversalQr] = useState("");
 
   const universal = `${PUBLIC_BASE}/identify`;
 
   useEffect(() => {
-    api
-      .get("/businesses/stats/overview")
-      .then((r) => setStats(r.data))
-      .catch(() => {});
-    api
-      .get("/businesses")
-      .then((r) => setRecent(r.data.slice(0, 5)))
-      .catch(() => {});
+    let cancelled = false;
+    Promise.all([api.get("/businesses/stats/overview"), api.get("/businesses")])
+      .then(([statsRes, listRes]) => {
+        if (cancelled) return;
+        setStats(statsRes.data);
+        setRecent(listRes.data.slice(0, 5));
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.response?.data?.message || "Could not load dashboard metrics.");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -41,9 +48,14 @@ export default function Dashboard() {
   }, [universal]);
 
   async function copy() {
-    await navigator.clipboard.writeText(universal);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    setCopyError("");
+    try {
+      await navigator.clipboard.writeText(universal);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopyError("Clipboard access failed. Please copy the universal URL manually.");
+    }
   }
 
   return (
@@ -58,6 +70,13 @@ export default function Dashboard() {
           <span>Add business</span>
         </Link>
       </div>
+
+      {error && (
+        <div className="error-box" role="alert" style={{ marginBottom: 16 }}>
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="stats-grid">
         <Stat icon={<Store size={18} aria-hidden="true" />} label="Total businesses" value={stats.businesses} />
@@ -127,6 +146,13 @@ export default function Dashboard() {
           )}
 
           <div className="url-box">{universal}</div>
+
+          {copyError && (
+            <div className="error-box" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{copyError}</span>
+            </div>
+          )}
 
           <button type="button" className="btn secondary full" onClick={copy}>
             {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
