@@ -11,10 +11,14 @@ import {
   ArrowUpRight,
   Link as LinkIcon,
   MapPinned,
-  AlertCircle
+  AlertCircle,
+  Copy,
+  Check,
+  RefreshCw
 } from "lucide-react";
 import api from "../api";
 import BrandMark from "../components/BrandMark";
+import { generateShopReview } from "../utils/reviewGenerator";
 
 const icons = {
   instagram: Instagram,
@@ -34,9 +38,14 @@ export default function PublicBusiness({ method }) {
   const [business, setBusiness] = useState(preloaded || null);
   const [error, setError] = useState("");
   const [logoFailed, setLogoFailed] = useState(false);
+  const [reviewDraft, setReviewDraft] = useState("");
+  const [reviewCopied, setReviewCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
 
   useEffect(() => {
     setLogoFailed(false);
+    setReviewCopied(false);
+    setCopyError("");
     if (preloaded && preloaded.businessId === businessId) {
       setBusiness(preloaded);
       setError("");
@@ -63,6 +72,48 @@ export default function PublicBusiness({ method }) {
       cancelled = true;
     };
   }, [businessId, method, preloaded]);
+
+  const hasReviewLink = Boolean(business?.links?.some((link) => link.type === "google_reviews"));
+
+  useEffect(() => {
+    if (business && hasReviewLink) {
+      setReviewDraft(generateShopReview(business));
+    } else {
+      setReviewDraft("");
+    }
+  }, [business, hasReviewLink]);
+
+  function copyReviewText(text) {
+    setCopyError("");
+    if (!navigator.clipboard?.writeText) {
+      setCopyError("Auto-copy is unavailable in this browser. Copy the text below manually.");
+      return;
+    }
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setReviewCopied(true);
+        window.setTimeout(() => setReviewCopied(false), 3500);
+      })
+      .catch(() => {
+        setCopyError("Could not copy automatically. Tap Copy review below.");
+      });
+  }
+
+  function handleLinkClick(link) {
+    if (link.type !== "google_reviews" || !business) return;
+    const freshReview = generateShopReview(business);
+    setReviewDraft(freshReview);
+    copyReviewText(freshReview);
+  }
+
+  function handleRegenerate() {
+    if (!business) return;
+    const fresh = generateShopReview(business);
+    setReviewDraft(fresh);
+    setReviewCopied(false);
+    setCopyError("");
+  }
 
   if (error) {
     return (
@@ -136,6 +187,12 @@ export default function PublicBusiness({ method }) {
           {business.description && <p className="profile-desc">{business.description}</p>}
         </header>
 
+        {reviewCopied && (
+          <div className="success-note" role="status" aria-live="polite">
+            Unique review for <b>{business.name}</b> copied! Just paste and post it on Google.
+          </div>
+        )}
+
         <div className="linktree-list">
           {business.links?.map((link, i) => {
             const Icon = icons[link.type] || LinkIcon;
@@ -146,16 +203,52 @@ export default function PublicBusiness({ method }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 key={link._id || i}
+                onClick={() => handleLinkClick(link)}
               >
                 <span className={`linktree-icon ${link.type}`} aria-hidden="true">
                   <Icon size={20} />
                 </span>
-                <b>{link.label}</b>
+                <span className="linktree-text">
+                  <b>{link.label}</b>
+                  {link.type === "google_reviews" && (
+                    <small>Auto-copies a unique review for {business.name}</small>
+                  )}
+                </span>
                 <ArrowUpRight size={18} className="linktree-arrow" aria-hidden="true" />
               </a>
             );
           })}
         </div>
+
+        {hasReviewLink && reviewDraft && (
+          <section className="bento-card review-helper" aria-label="Quick review helper">
+            <div className="review-helper-head">
+              <b>Ready-to-paste review</b>
+              <span>Unique for {business.name}</span>
+            </div>
+            <p className="review-helper-text">{reviewDraft}</p>
+            {copyError && (
+              <div className="error-box" role="alert">
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>{copyError}</span>
+              </div>
+            )}
+            <div className="review-helper-actions">
+              <button type="button" className="btn secondary small" onClick={handleRegenerate}>
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>New review</span>
+              </button>
+              <button
+                type="button"
+                className="btn primary small"
+                onClick={() => copyReviewText(reviewDraft)}
+              >
+                {reviewCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                <span>{reviewCopied ? "Copied!" : "Copy review"}</span>
+              </button>
+            </div>
+          </section>
+        )}
 
         {!business.links?.length && (
           <div className="bento-card" style={{ textAlign: "center" }}>
