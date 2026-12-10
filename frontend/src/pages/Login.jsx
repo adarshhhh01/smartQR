@@ -35,7 +35,7 @@ export default function Login() {
             <BrandMark size={22} />
             <b>SmartQR</b>
           </div>
-          <span className="bento-pill"> Admin </span>
+          <span className="bento-pill">Admin</span>
         </div>
 
         <section className="bento-card bento-hero">

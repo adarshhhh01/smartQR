@@ -10,7 +10,7 @@ export default function Layout({ children }) {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Navigation">
         <div className="brand">
           <BrandMark size={24} />
           <div>
@@ -40,7 +40,7 @@ export default function Layout({ children }) {
             title="Universal QR page"
           >
             <ExternalLink size={18} aria-hidden="true" />
-            <span>Universal QR</span>
+            <span>QR Page</span>
           </a>
           <button
             type="button"
@@ -59,7 +59,12 @@ export default function Layout({ children }) {
 
       <main className="main-area">
         <header className="topbar">
-          <span className="topbar-title">Admin Workspace</span>
+          <div className="topbar-left">
+            <span className="mobile-brand">
+              <BrandMark size={20} />
+            </span>
+            <span className="topbar-title">Admin Workspace</span>
+          </div>
           <span className="admin-chip">
             <span className="online-dot" aria-hidden="true" />
             <span>Admin</span>
