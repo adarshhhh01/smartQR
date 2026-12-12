@@ -142,7 +142,6 @@ export default function PublicBusiness({ method }) {
     const text = reviewDraft || generateShopReview(business);
     setReviewDraft(text);
     copyReviewText(text);
-    window.open(reviewLink.url, "_blank", "noopener,noreferrer");
   }
 
   function handleRegenerate() {
@@ -305,10 +304,16 @@ export default function PublicBusiness({ method }) {
                 {reviewCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                 <span>{reviewCopied ? "Copied" : "Copy"}</span>
               </button>
-              <button type="button" className="luxe-btn-dark" onClick={handleCopyAndOpenReview}>
+              <a
+                className="luxe-btn-dark"
+                href={reviewLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleCopyAndOpenReview}
+              >
                 <span>Copy &amp; Open Review</span>
                 <ArrowUpRight size={15} aria-hidden="true" />
-              </button>
+              </a>
             </div>
           </section>
         )}

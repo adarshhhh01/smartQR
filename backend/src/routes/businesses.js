@@ -17,6 +17,40 @@ const validImageValue = (value) => {
   return DATA_IMAGE_RE.test(value) && value.length <= 450_000;
 };
 
+const ALLOWED_LINK_TYPES = [
+  "instagram",
+  "whatsapp",
+  "google_maps",
+  "google_reviews",
+  "website",
+  "facebook",
+  "youtube",
+  "custom"
+];
+
+function validateAndNormalizeLinks(links, preserveIds = false) {
+  if (!Array.isArray(links) || links.length > 30) {
+    return { error: "Links must be an array containing no more than 30 items" };
+  }
+  const normalized = [];
+  for (const link of links) {
+    if (!link || typeof link !== "object" || typeof link.label !== "string" || !link.label.trim() || link.label.trim().length > 80) {
+      return { error: "Every link needs a display name of 1–80 characters" };
+    }
+    if (typeof link.url !== "string" || !validUrl(link.url.trim())) {
+      return { error: `Invalid URL for link: ${link.label}` };
+    }
+    const type = link.type || "custom";
+    if (!ALLOWED_LINK_TYPES.includes(type)) {
+      return { error: `Unsupported link type: ${type}` };
+    }
+    const entry = { label: link.label.trim(), type, url: link.url.trim(), active: link.active !== false };
+    if (preserveIds && link._id && mongoose.isValidObjectId(link._id)) entry._id = link._id;
+    normalized.push(entry);
+  }
+  return { links: normalized };
+}
+
 router.get("/stats/overview", requireAdmin, async (_req, res) => {
   const [businesses, active, scans] = await Promise.all([
     Business.countDocuments(), Business.countDocuments({ active: true }), Scan.countDocuments()
@@ -59,28 +93,15 @@ router.post("/", requireAdmin, async (req, res) => {
   if (typeof coverImageUrl !== "string" || (coverImageUrl.trim() && !validImageValue(coverImageUrl.trim()))) {
     return res.status(400).json({ message: "Cover image must be a valid http(s) URL or uploaded PNG/JPG/WebP image (max 300 KB)" });
   }
-  if (!Array.isArray(links)) return res.status(400).json({ message: "Links must be an array" });
-  if (links.length > 30) return res.status(400).json({ message: "A business can have at most 30 links" });
 
   const code = shopCode === undefined || shopCode === null || String(shopCode).trim() === ""
     ? await generateShopCode()
     : String(shopCode).trim();
   if (!/^\d{4}$/.test(code)) return res.status(400).json({ message: "Shop ID must be exactly 4 digits" });
 
-  const allowedTypes = ["instagram", "whatsapp", "google_maps", "google_reviews", "website", "facebook", "youtube", "custom"];
-  const normalizedLinks = [];
-  for (const link of links) {
-    if (!link || typeof link !== "object" || typeof link.label !== "string" || !link.label.trim()) {
-      return res.status(400).json({ message: "Every business link needs a display name" });
-    }
-    if (link.label.trim().length > 80) return res.status(400).json({ message: "Link display names must be 80 characters or fewer" });
-    if (typeof link.url !== "string" || !validUrl(link.url.trim())) {
-      return res.status(400).json({ message: `Invalid URL for link: ${link.label}` });
-    }
-    const type = link.type || "custom";
-    if (!allowedTypes.includes(type)) return res.status(400).json({ message: `Unsupported link type: ${type}` });
-    normalizedLinks.push({ label: link.label.trim(), type, url: link.url.trim(), active: link.active !== false });
-  }
+  const linkResult = validateAndNormalizeLinks(links, false);
+  if (linkResult.error) return res.status(400).json({ message: linkResult.error });
+  const normalizedLinks = linkResult.links;
 
   try {
     const business = await Business.create({
@@ -149,23 +170,9 @@ router.put("/:id", requireAdmin, async (req, res) => {
   }
   if (active !== undefined) business.active = Boolean(active);
   if (links !== undefined) {
-    if (!Array.isArray(links) || links.length > 30) return res.status(400).json({ message: "Links must be an array containing no more than 30 items" });
-    const allowedTypes = ["instagram", "whatsapp", "google_maps", "google_reviews", "website", "facebook", "youtube", "custom"];
-    const normalized = [];
-    for (const link of links) {
-      if (!link || typeof link.label !== "string" || !link.label.trim() || link.label.trim().length > 80) {
-        return res.status(400).json({ message: "Every link needs a display name of 1–80 characters" });
-      }
-      if (typeof link.url !== "string" || !validUrl(link.url.trim())) {
-        return res.status(400).json({ message: `Invalid URL for link: ${link.label}` });
-      }
-      const type = link.type || "custom";
-      if (!allowedTypes.includes(type)) return res.status(400).json({ message: `Unsupported link type: ${type}` });
-      const entry = { label: link.label.trim(), type, url: link.url.trim(), active: link.active !== false };
-      if (link._id && mongoose.isValidObjectId(link._id)) entry._id = link._id;
-      normalized.push(entry);
-    }
-    business.links = normalized;
+    const linkResult = validateAndNormalizeLinks(links, true);
+    if (linkResult.error) return res.status(400).json({ message: linkResult.error });
+    business.links = linkResult.links;
   }
   try {
     await business.save();

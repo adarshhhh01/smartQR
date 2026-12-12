@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, Plus, ArrowUpRight, Store, CheckCircle2, PauseCircle, AlertCircle } from "lucide-react";
 import api from "../api";
+import ShopAvatar from "../components/ShopAvatar";
 
 export default function Businesses() {
   const [rows, setRows] = useState([]);
@@ -127,19 +128,7 @@ export default function Businesses() {
                   <tr key={b.businessId}>
                     <th scope="row">
                       <div className="table-business">
-                        <div className="avatar">
-                          {b.logoUrl ? (
-                            <img
-                              src={b.logoUrl}
-                              alt=""
-                              onError={(e) => {
-                                e.currentTarget.style.display = "none";
-                              }}
-                            />
-                          ) : (
-                            b.name[0]
-                          )}
-                        </div>
+                        <ShopAvatar name={b.name} logoUrl={b.logoUrl} />
                         <div>
                           <b>{b.name}</b>
                           <small>{b.address || "No address added"}</small>

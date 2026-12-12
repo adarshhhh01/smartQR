@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Store, Activity, ScanLine, Plus, ArrowUpRight, Copy, Check, CheckCircle2, PauseCircle, AlertCircle } from "lucide-react";
 import QRCode from "qrcode";
 import api, { PUBLIC_BASE } from "../api";
+import ShopAvatar from "../components/ShopAvatar";
 
 export default function Dashboard() {
   const [stats, setStats] = useState({ businesses: 0, active: 0, scans: 0 });
@@ -100,19 +101,7 @@ export default function Dashboard() {
           {recent.length ? (
             recent.map((b) => (
               <Link className="business-row" to={`/admin/businesses/${b.businessId}`} key={b.businessId}>
-                <div className="avatar">
-                  {b.logoUrl ? (
-                    <img
-                      src={b.logoUrl}
-                      alt=""
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    b.name?.[0]
-                  )}
-                </div>
+                <ShopAvatar name={b.name} logoUrl={b.logoUrl} />
                 <div className="row-main">
                   <b>{b.name}</b>
                   <small>

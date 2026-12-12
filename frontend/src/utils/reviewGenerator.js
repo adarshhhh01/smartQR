@@ -11,10 +11,9 @@ function detectNiche(business) {
   const explicit = String(business?.category || "").trim().toLowerCase();
   const text = `${business?.name || ""} ${business?.description || ""} ${business?.services || ""}`.toLowerCase();
 
-  // Specific sub-niches detected from description, name, or services
-  if (/(perfume|attar|fragrance|scent|oud|cologne|deodorant)/.test(text)) return "perfume";
-  if (/(bakery|cake|pastry|pastries|cupcake|bread|confectionery)/.test(text)) return "bakery";
-  if (/(cafe|coffee|espresso|latte|chai|tea|bistro)/.test(text)) return "cafe";
+  if (/(perfume|attar|itr|fragrance|scent|oud|cologne)/.test(text)) return "perfume";
+  if (/(bakery|cake|pastry|pastries|cupcake|bread|confectionery|brownie|cookie)/.test(text)) return "bakery";
+  if (/(cafe|coffee|espresso|latte|cappuccino|mocha|chai|tea|bistro|roaster)/.test(text)) return "cafe";
   if (/(jewel|gold|silver|diamond|ornament|bangle)/.test(text)) return "jewellery";
   if (/(dental|dentist|orthodont|braces|tooth|teeth)/.test(text)) return "dental";
   if (/(boutique|saree|lehenga|ethnic|apparel|clothing|fashion|garment|tailor)/.test(text)) return "clothing";
@@ -22,7 +21,7 @@ function detectNiche(business) {
   if (explicit && REVIEWS_BY_NICHE[explicit]) return explicit;
 
   if (/(salon|parlour|parlor|beauty|makeup|hair|bridal|spa|nail|grooming|barber|keratin|facial)/.test(text)) return "salon";
-  if (/(restaurant|food|pizza|burger|kitchen|dhaba|sweet|dine|biryani|chinese|thali)/.test(text)) return "food";
+  if (/(restaurant|food|pizza|burger|kitchen|dhaba|sweet|dine|biryani|chinese|thali|pasta)/.test(text)) return "food";
   if (/(clinic|doctor|hospital|medical|pharmacy|physio|skin|derma|eye|care|therapy)/.test(text)) return "clinic";
   if (/(gym|fitness|yoga|crossfit|pilates|workout|training|zumba)/.test(text)) return "fitness";
   if (/(academy|classes|coaching|tuition|institute|school|course|learn)/.test(text)) return "education";
@@ -34,28 +33,35 @@ function detectNiche(business) {
 function parseServices(rawServices) {
   return String(rawServices || "")
     .split(/[,/|]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 2 && s.length <= 45);
+    .map((s) => s.trim().replace(/^and\s+/i, ""))
+    .filter((s) => s.length >= 2 && s.length <= 40 && !/^(as|the|a|an|in|on|for|with|to|of)\b/i.test(s));
 }
 
-function extractDescriptionHighlights(description) {
-  const cleaned = String(description || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^(we\s+(are|offer|provide|specialize\s+in)|this\s+is\s+(a|an)|specializing\s+in|known\s+for|offering|welcome\s+to\s+[^,.]+[,.\s]*)/i, "");
+// Only extract known clean noun phrases from prose descriptions—never raw sentence fragments.
+const KNOWN_DESCRIPTION_TOPICS = [
+  // Cafe & Food
+  "specialty coffee", "cold coffee", "espresso", "cappuccino", "latte", "artisanal coffee",
+  "brewed coffee", "matcha", "chai", "pastries", "sandwiches", "pasta", "pizza", "burgers",
+  "snacks", "desserts", "cakes", "custom cakes", "fresh bakes", "brownies", "cookies",
+  // Perfume & Retail
+  "luxury perfumes", "Arabian ouds", "traditional itrs", "attar", "fragrances",
+  "long-lasting scents", "gift sets", "ethnic wear", "sarees", "lehengas",
+  "bridal jewellery", "gold jewellery", "silver jewellery",
+  // Salon & Wellness
+  "bridal makeup", "hair styling", "haircuts", "keratin treatments", "hair spa",
+  "facials", "skin care", "nail art", "grooming",
+  // Clinic / Fitness / Education / Repair
+  "dental checkups", "teeth cleaning", "root canal treatment", "skin consultation",
+  "personal training", "yoga classes", "coaching", "practical training", "mobile repair", "laptop repair"
+];
 
-  if (!cleaned) return [];
-
-  return cleaned
-    .split(/[.,;|/]+|\band\b/i)
-    .map((part) => part.trim().replace(/^(a|an|the|for|with|in|of)\s+/i, ""))
-    .filter(
-      (part) =>
-        part.length >= 3 &&
-        part.length <= 42 &&
-        !/^(perfume\s+shop|salon|cafe|bakery|clinic|gym|academy|store|shop|restaurant)$/i.test(part)
-    )
-    .map((part) => part.charAt(0).toLowerCase() + part.slice(1));
+function extractKnownTopics(description) {
+  const text = String(description || "").toLowerCase();
+  if (!text) return [];
+  return KNOWN_DESCRIPTION_TOPICS.filter((topic) => {
+    const escaped = topic.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`, "i").test(text);
+  });
 }
 
 const DEFAULT_SERVICES = {
@@ -63,14 +69,14 @@ const DEFAULT_SERVICES = {
   bakery: ["cakes", "pastries", "fresh bakes", "custom cakes", "snacks"],
   cafe: ["coffee", "cold coffee", "snacks", "chai", "sandwiches"],
   jewellery: ["designs", "jewellery collection", "earrings and sets", "bridal jewellery"],
-  dental: ["dental checkup", "cleaning", "treatment", "consultation"],
+  dental: ["dental checkup", "teeth cleaning", "treatment", "consultation"],
   clothing: ["collection", "ethnic wear", "outfits", "fabrics and designs"],
-  salon: ["haircut", "hair styling", "bridal makeup", "facial", "hair spa", "grooming"],
+  salon: ["haircut", "hair styling", "bridal makeup", "facials", "hair spa", "grooming"],
   food: ["food", "snacks", "lunch", "dinner", "desserts"],
-  clinic: ["consultation", "checkup", "treatment", "care"],
+  clinic: ["consultation", "checkups", "treatment", "care"],
   fitness: ["workouts", "personal training", "gym sessions", "fitness"],
   education: ["classes", "training", "coaching", "practical sessions"],
-  repair: ["repair", "servicing", "checkup", "diagnostics"],
+  repair: ["repair work", "servicing", "diagnostics", "checkups"],
   retail: ["collection", "products", "designs", "selection"],
   other: ["service", "work", "experience"]
 };
@@ -84,16 +90,17 @@ const REVIEWS_BY_NICHE = {
     ({ name }) => `Visited ${name} for the first time today—such a pleasant store. Warm hospitality and a thoughtfully curated fragrance range.`
   ],
   bakery: [
-    ({ name, s }) => `Picked up ${s} from ${name} and everything tasted super fresh and light. Not overly sweet either, just balanced.`,
+    ({ name, s }) => `Picked up ${s} from ${name} and everything tasted super fresh and light. Not overly sweet either, just well balanced.`,
     ({ s }) => `Loved the ${s} here. Smells amazing the moment you walk in, and the staff packs everything neatly.`,
     ({ shortName, s }) => `Ordered ${s} from ${shortName} for a family occasion and everyone asked where it was from. Freshly made and right on time.`,
-    ({ s }) => `Great ${s} and very clean display. Easily one of the better bakeries around here.`
+    ({ s }) => `Great ${s} and a very clean display. Easily one of the better bakeries around here.`
   ],
   cafe: [
     ({ name, s }) => `Dropped into ${name} for ${s} and ended up staying longer because the vibe is so relaxed. Good music, cozy seating, and polite staff.`,
-    ({ s }) => `Really good ${s}—brewed properly and served hot. Nice spot to catch up with friends or get a little work done.`,
+    ({ s }) => `Really good ${s}—prepared properly and served fresh. Nice spot to catch up with friends or get a little work done.`,
     ({ shortName, s }) => `Stopped by ${shortName} for ${s} and loved it. Friendly service, fair prices, and zero rush.`,
-    ({ s }) => `Clean cafe with genuinely tasty ${s}. Definitely coming back soon.`
+    ({ s }) => `Clean cafe with genuinely tasty ${s}. Definitely coming back soon.`,
+    ({ name }) => `Really liked the atmosphere at ${name}. Warm service, comfortable seating, and a great spot to unwind.`
   ],
   jewellery: [
     ({ name, s }) => `Visited ${name} to look at their ${s} and really liked the finishing and variety. Staff showed designs patiently without any pressure.`,
@@ -101,9 +108,9 @@ const REVIEWS_BY_NICHE = {
     ({ shortName, s }) => `Found just what we were looking for at ${shortName}. Neat ${s} and courteous, trustworthy service.`
   ],
   dental: [
-    ({ name, s }) => `Visited ${name} for ${s} and felt completely comfortable. The dentist explained everything calmly and kept the procedure gentle.`,
-    ({ s }) => `Very hygienic clinic and minimal wait time for my ${s}. Appreciated the honest advice without unnecessary treatments.`,
-    ({ shortName, s }) => `Had a smooth ${s} at ${shortName}. Clean equipment, patient doctor, and reassuring staff.`
+    ({ name, s }) => `Visited ${name} for ${s} and felt completely comfortable. The dentist explained everything calmly and kept the visit gentle.`,
+    ({ s }) => `Very hygienic clinic and minimal wait time for ${s}. Appreciated the honest advice without unnecessary treatments.`,
+    ({ shortName, s }) => `Had a smooth ${s} visit at ${shortName}. Clean equipment, patient doctor, and reassuring staff.`
   ],
   clothing: [
     ({ name, s }) => `Checked out ${name} for ${s} and really liked the fabric quality and colors. Staff was patient showing different sizes and styles.`,
@@ -114,7 +121,7 @@ const REVIEWS_BY_NICHE = {
     ({ name, s }) => `Went to ${name} for ${s} and really liked how it turned out. They actually listen to what you want instead of rushing through it.`,
     ({ s }) => `Got ${s} done here today. Clean space, polite staff, and the finishing was really neat.`,
     ({ shortName, s }) => `Tried ${shortName} for ${s} after a friend suggested it. Glad I went—everything felt relaxed and well done.`,
-    ({ s }) => `Honestly had a very comfortable experience here for ${s}. They use good products and explain things clearly without pushing extras.`,
+    ({ s }) => `Honestly had a very comfortable experience here with ${s}. They use good products and explain things clearly without pushing extras.`,
     ({ name, s }) => `Visited ${name} recently for ${s}. Didn't have to wait long, pricing felt fair, and I walked out happy with the result.`
   ],
   food: [
@@ -125,7 +132,7 @@ const REVIEWS_BY_NICHE = {
   ],
   clinic: [
     ({ name, s }) => `Visited ${name} for ${s} and felt very comfortable. The doctor listened properly and explained everything clearly without hurrying.`,
-    ({ s }) => `Clean clinic and smooth appointment handling. Got my ${s} done without a long wait.`,
+    ({ s }) => `Clean clinic and smooth appointment handling for ${s}. Minimal wait time and helpful staff.`,
     ({ shortName, s }) => `Appreciate how patient and reassuring the team at ${shortName} was during my ${s}. Honest advice and a calm setup.`
   ],
   fitness: [
@@ -139,9 +146,9 @@ const REVIEWS_BY_NICHE = {
     ({ shortName, s }) => `${shortName} is a good place if you're looking for structured ${s}. Supportive faculty and a focused environment.`
   ],
   repair: [
-    ({ name, s }) => `Took my stuff to ${name} for ${s} and they sorted it out quicker than I expected. Fair quote upfront and no hidden charges.`,
-    ({ s }) => `Honest ${s} work. They explained what the actual issue was instead of pushing unnecessary parts.`,
-    ({ shortName, s }) => `Got my ${s} done at ${shortName}. Neat work, polite technician, and delivered on time.`
+    ({ name, s }) => `Took my device to ${name} for ${s} and they sorted it out quicker than I expected. Fair quote upfront and no hidden charges.`,
+    ({ s }) => `Honest ${s}. They explained what the actual issue was instead of pushing unnecessary parts.`,
+    ({ shortName, s }) => `Got ${s} done at ${shortName}. Neat work, polite technician, and delivered on time.`
   ],
   retail: [
     ({ name, s }) => `Had a really lovely visit to ${name}. Their ${s} has great variety, and the owner's warm, helpful nature made it even nicer.`,
@@ -156,8 +163,8 @@ const REVIEWS_BY_NICHE = {
 };
 
 /**
- * Generates an organic, non-repeating review tailored to the shop's
- * detected niche (from Short description, name, or category) and services.
+ * Generates an organic, grammatically clean review tailored to the shop's
+ * niche, explicit services, and matched topics from Short description.
  */
 export function generateShopReview(business) {
   const name = String(business?.name || "this place").trim();
@@ -166,8 +173,8 @@ export function generateShopReview(business) {
   const templates = REVIEWS_BY_NICHE[niche] || REVIEWS_BY_NICHE.other;
 
   const customServices = parseServices(business?.services);
-  const descHighlights = extractDescriptionHighlights(business?.description);
-  const combinedPool = [...customServices, ...descHighlights];
+  const matchedTopics = extractKnownTopics(business?.description);
+  const combinedPool = [...new Set([...customServices, ...matchedTopics])];
   const servicePool = combinedPool.length ? combinedPool : DEFAULT_SERVICES[niche] || DEFAULT_SERVICES.other;
 
   const deckKey = business?.businessId ? `smartqr_review_deck_${business.businessId}` : null;

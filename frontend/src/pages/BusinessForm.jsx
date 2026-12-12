@@ -137,25 +137,34 @@ function normalizeWebUrl(raw) {
 }
 
 async function compressImageFile(file, maxWidth) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxWidth / bitmap.width);
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close?.();
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Could not decode image"));
+      image.src = objectUrl;
+    });
+    const scale = Math.min(1, maxWidth / (img.naturalWidth || maxWidth));
+    const width = Math.max(1, Math.round((img.naturalWidth || maxWidth) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || maxWidth) * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, width, height);
 
-  let dataUrl = canvas.toDataURL("image/webp", 0.82);
-  if (!dataUrl.startsWith("data:image/webp")) {
-    dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    let dataUrl = canvas.toDataURL("image/webp", 0.82);
+    if (!dataUrl.startsWith("data:image/webp")) {
+      dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    }
+    if (dataUrl.length > 440_000) {
+      dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
   }
-  if (dataUrl.length > 440_000) {
-    dataUrl = canvas.toDataURL("image/jpeg", 0.65);
-  }
-  return dataUrl;
 }
 
 const DEFAULT_LABELS = new Set(Object.values(LINK_PRESETS).map((p) => p.defaultLabel).filter(Boolean));
@@ -339,8 +348,27 @@ export default function BusinessForm() {
       setError("Shop ID must contain exactly 4 digits");
       return;
     }
+    if (form.accentColor && !/^#[0-9a-fA-F]{6}$/.test(form.accentColor.trim())) {
+      setError("Shop brand color must be a valid 6-digit hex code (e.g. #1B4332)");
+      return;
+    }
+    for (let i = 0; i < form.links.length; i++) {
+      const l = form.links[i];
+      if (!l.url || !/^https?:\/\/.+/i.test(l.url.trim())) {
+        setError(`Enter a valid username, phone number, or URL for link ${i + 1}`);
+        return;
+      }
+    }
     const payload = {
-      ...form,
+      name: form.name,
+      logoUrl: form.logoUrl || "",
+      address: form.address || "",
+      description: form.description || "",
+      category: form.category || "",
+      services: form.services || "",
+      accentColor: form.accentColor || "",
+      shopCode: form.shopCode || "",
+      active: form.active !== false,
       links: form.links.map(({ rawInput: _raw, ...rest }) => rest)
     };
     setSaving(true);
