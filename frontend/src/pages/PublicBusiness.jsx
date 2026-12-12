@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   Instagram,
@@ -14,10 +14,10 @@ import {
   AlertCircle,
   Copy,
   Check,
-  RefreshCw
+  RefreshCw,
+  Sparkles
 } from "lucide-react";
 import api from "../api";
-import BrandMark from "../components/BrandMark";
 import { generateShopReview } from "../utils/reviewGenerator";
 
 const icons = {
@@ -29,6 +29,17 @@ const icons = {
   facebook: Facebook,
   youtube: Youtube,
   custom: LinkIcon
+};
+
+const CATEGORY_LABELS = {
+  salon: "Salon & Beauty",
+  food: "Cafe & Dining",
+  clinic: "Clinic & Care",
+  retail: "Boutique & Store",
+  fitness: "Gym & Fitness",
+  education: "Academy & Coaching",
+  repair: "Repair & Service",
+  other: "Featured Business"
 };
 
 export default function PublicBusiness({ method }) {
@@ -73,15 +84,34 @@ export default function PublicBusiness({ method }) {
     };
   }, [businessId, method, preloaded]);
 
-  const hasReviewLink = Boolean(business?.links?.some((link) => link.type === "google_reviews"));
+  const activeLinks = useMemo(() => business?.links || [], [business]);
+  const reviewLink = useMemo(
+    () => activeLinks.find((link) => link.type === "google_reviews"),
+    [activeLinks]
+  );
+
+  // Highlighted primary CTA: prefer Google Reviews, else WhatsApp, else first link
+  const primaryLink = useMemo(() => {
+    if (!activeLinks.length) return null;
+    return (
+      reviewLink ||
+      activeLinks.find((link) => link.type === "whatsapp") ||
+      activeLinks[0]
+    );
+  }, [activeLinks, reviewLink]);
+
+  const secondaryLinks = useMemo(
+    () => activeLinks.filter((link) => link !== primaryLink),
+    [activeLinks, primaryLink]
+  );
 
   useEffect(() => {
-    if (business && hasReviewLink) {
+    if (business && reviewLink) {
       setReviewDraft(generateShopReview(business));
     } else {
       setReviewDraft("");
     }
-  }, [business, hasReviewLink]);
+  }, [business, reviewLink]);
 
   function copyReviewText(text) {
     setCopyError("");
@@ -96,45 +126,52 @@ export default function PublicBusiness({ method }) {
         window.setTimeout(() => setReviewCopied(false), 3500);
       })
       .catch(() => {
-        setCopyError("Could not copy automatically. Tap Copy review below.");
+        setCopyError("Could not copy automatically. Tap Copy below.");
       });
   }
 
-  function handleLinkClick(link) {
+  function handlePrimaryClick(link) {
     if (link.type !== "google_reviews" || !business) return;
-    const freshReview = generateShopReview(business);
-    setReviewDraft(freshReview);
-    copyReviewText(freshReview);
+    const text = reviewDraft || generateShopReview(business);
+    setReviewDraft(text);
+    copyReviewText(text);
+  }
+
+  function handleCopyAndOpenReview() {
+    if (!reviewLink || !business) return;
+    const text = reviewDraft || generateShopReview(business);
+    setReviewDraft(text);
+    copyReviewText(text);
+    window.open(reviewLink.url, "_blank", "noopener,noreferrer");
   }
 
   function handleRegenerate() {
     if (!business) return;
-    const fresh = generateShopReview(business);
-    setReviewDraft(fresh);
+    setReviewDraft(generateShopReview(business));
     setReviewCopied(false);
     setCopyError("");
   }
 
+  const accentHex = /^#[0-9a-fA-F]{6}$/.test(business?.accentColor || "")
+    ? business.accentColor
+    : "#1B4332";
+
   if (error) {
     return (
-      <main className="bento-shell">
-        <div className="bento-stack">
-          <div className="bento-topbar">
-            <div className="brand">
-              <BrandMark size={22} />
-              <b>SmartQR</b>
-            </div>
-          </div>
-          <section className="bento-card bento-hero">
-            <div className="bento-hero-badge" aria-hidden="true">
-              <AlertCircle size={26} />
-            </div>
-            <h1>Business unavailable</h1>
-            <p>{error}</p>
-            <Link to="/identify" className="btn primary full">
+      <main className="luxe-shell">
+        <div className="luxe-container">
+          <section className="luxe-card luxe-identify-card">
+            <h1 className="luxe-serif-title" style={{ marginBottom: 8 }}>
+              Business unavailable
+            </h1>
+            <p className="luxe-desc" style={{ marginBottom: 20 }}>
+              {error}
+            </p>
+            <Link to="/identify" className="luxe-btn-dark" style={{ width: "100%" }}>
               Enter 4-digit shop ID
             </Link>
           </section>
+          <footer className="luxe-footer">Curated via Growwvia</footer>
         </div>
       </main>
     );
@@ -142,11 +179,11 @@ export default function PublicBusiness({ method }) {
 
   if (!business) {
     return (
-      <main className="bento-shell">
-        <div className="bento-stack" role="status" aria-live="polite">
-          <div className="bento-card bento-hero">
+      <main className="luxe-shell">
+        <div className="luxe-container" role="status" aria-live="polite">
+          <div className="luxe-card luxe-identify-card">
             <p className="muted" style={{ margin: 0 }}>
-              Loading business profile…
+              Opening shop profile…
             </p>
           </div>
         </div>
@@ -154,111 +191,137 @@ export default function PublicBusiness({ method }) {
     );
   }
 
-  return (
-    <main className="bento-shell">
-      <article className="bento-stack">
-        <div className="bento-topbar">
-          <div className="brand">
-            <BrandMark size={22} />
-            <b>SmartQR</b>
-          </div>
-          <span className="bento-pill">Official Links</span>
-        </div>
+  const PrimaryIcon = primaryLink ? icons[primaryLink.type] || LinkIcon : LinkIcon;
+  const categoryLabel = CATEGORY_LABELS[business.category] || "Official Profile";
 
-        <header className="bento-card profile-banner">
-          <div className="profile-avatar">
-            {business.logoUrl && !logoFailed ? (
-              <img
-                src={business.logoUrl}
-                alt={`${business.name} logo`}
-                onError={() => setLogoFailed(true)}
-              />
-            ) : (
-              <span aria-hidden="true">{business.name?.[0]}</span>
+  return (
+    <main className="luxe-shell" style={{ "--shop-accent": accentHex }}>
+      <article className="luxe-container">
+        <header className="luxe-card luxe-profile-card">
+          <div className="luxe-profile-body">
+            <div className="luxe-avatar">
+              {business.logoUrl && !logoFailed ? (
+                <img
+                  src={business.logoUrl}
+                  alt={`${business.name} logo`}
+                  onError={() => setLogoFailed(true)}
+                />
+              ) : (
+                <span aria-hidden="true">{business.name?.[0]}</span>
+              )}
+            </div>
+
+            <span className="luxe-kicker">{categoryLabel}</span>
+            <h1 className="luxe-serif-title">{business.name}</h1>
+
+            {business.address && (
+              <div className="luxe-address">
+                <MapPin size={12} aria-hidden="true" />
+                <span>{business.address}</span>
+              </div>
             )}
           </div>
-          <h1>{business.name}</h1>
-          {business.address && (
-            <div className="profile-address">
-              <MapPin size={13} aria-hidden="true" />
-              <span>{business.address}</span>
-            </div>
-          )}
-          {business.description && <p className="profile-desc">{business.description}</p>}
         </header>
+
+        {primaryLink && (
+          <a
+            className="luxe-primary-cta"
+            href={primaryLink.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => handlePrimaryClick(primaryLink)}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <PrimaryIcon size={21} aria-hidden="true" />
+              <div>
+                <div>{primaryLink.label}</div>
+                {primaryLink.type === "google_reviews" && (
+                  <small>Copies a ready-to-paste review automatically</small>
+                )}
+              </div>
+            </div>
+            <ArrowUpRight size={20} aria-hidden="true" />
+          </a>
+        )}
 
         {reviewCopied && (
           <div className="success-note" role="status" aria-live="polite">
-            Unique review for <b>{business.name}</b> copied! Just paste and post it on Google.
+            Review for <b>{business.name}</b> copied! Paste &amp; post it on Google.
           </div>
         )}
 
-        <div className="linktree-list">
-          {business.links?.map((link, i) => {
-            const Icon = icons[link.type] || LinkIcon;
-            return (
-              <a
-                className="linktree-tile"
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                key={link._id || i}
-                onClick={() => handleLinkClick(link)}
-              >
-                <span className={`linktree-icon ${link.type}`} aria-hidden="true">
-                  <Icon size={20} />
-                </span>
-                <span className="linktree-text">
+        {secondaryLinks.length > 0 && (
+          <div className="luxe-bento-grid">
+            {secondaryLinks.map((link, i) => {
+              const Icon = icons[link.type] || LinkIcon;
+              return (
+                <a
+                  className="luxe-bento-tile"
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  key={link._id || i}
+                >
+                  <div className="luxe-bento-tile-top">
+                    <span className={`linktree-icon ${link.type}`} aria-hidden="true">
+                      <Icon size={19} />
+                    </span>
+                    <ArrowUpRight size={17} className="linktree-arrow" aria-hidden="true" />
+                  </div>
                   <b>{link.label}</b>
-                  {link.type === "google_reviews" && (
-                    <small>Auto-copies a unique review for {business.name}</small>
-                  )}
-                </span>
-                <ArrowUpRight size={18} className="linktree-arrow" aria-hidden="true" />
-              </a>
-            );
-          })}
-        </div>
+                </a>
+              );
+            })}
+          </div>
+        )}
 
-        {hasReviewLink && reviewDraft && (
-          <section className="bento-card review-helper" aria-label="Quick review helper">
-            <div className="review-helper-head">
-              <b>Ready-to-paste review</b>
-              <span>Unique for {business.name}</span>
+        {reviewLink && reviewDraft && (
+          <section className="luxe-review-card" aria-label="Quick review card">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}>
+                <Sparkles size={14} aria-hidden="true" />
+                Quick review draft
+              </span>
+              <span className="muted" style={{ fontSize: 11 }}>
+                Tailored to {business.name}
+              </span>
             </div>
-            <p className="review-helper-text">{reviewDraft}</p>
+
+            <blockquote className="luxe-review-quote">{reviewDraft}</blockquote>
+
             {copyError && (
               <div className="error-box" role="alert">
                 <AlertCircle size={15} aria-hidden="true" />
                 <span>{copyError}</span>
               </div>
             )}
-            <div className="review-helper-actions">
-              <button type="button" className="btn secondary small" onClick={handleRegenerate}>
+
+            <div className="luxe-review-actions">
+              <button type="button" className="luxe-btn-outline" onClick={handleRegenerate}>
                 <RefreshCw size={14} aria-hidden="true" />
-                <span>New review</span>
+                <span>New</span>
               </button>
-              <button
-                type="button"
-                className="btn primary small"
-                onClick={() => copyReviewText(reviewDraft)}
-              >
+              <button type="button" className="luxe-btn-outline" onClick={() => copyReviewText(reviewDraft)}>
                 {reviewCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                <span>{reviewCopied ? "Copied!" : "Copy review"}</span>
+                <span>{reviewCopied ? "Copied" : "Copy"}</span>
+              </button>
+              <button type="button" className="luxe-btn-dark" onClick={handleCopyAndOpenReview}>
+                <span>Copy &amp; Open Review</span>
+                <ArrowUpRight size={15} aria-hidden="true" />
               </button>
             </div>
           </section>
         )}
 
-        {!business.links?.length && (
-          <div className="bento-card" style={{ textAlign: "center" }}>
+        {!activeLinks.length && (
+          <div className="luxe-card luxe-identify-card">
             <p className="muted" style={{ margin: 0 }}>
               No public links are available yet.
             </p>
           </div>
         )}
 
-        <div className="bento-footer">Powered by SmartQR</div>
+        <footer className="luxe-footer">Curated via Growwvia</footer>
       </article>
     </main>
   );

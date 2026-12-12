@@ -28,6 +28,8 @@ function serializePublicBusiness(business) {
     description: business.description,
     category: business.category || "",
     services: business.services || "",
+    accentColor: business.accentColor || "",
+    coverImageUrl: business.coverImageUrl || "",
     links: business.links.filter((link) => link.active).map(({ label, type, url }) => ({ label, type, url }))
   };
 }

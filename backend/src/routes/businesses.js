@@ -11,6 +11,12 @@ const validUrl = (value) => {
   catch { return false; }
 };
 
+const DATA_IMAGE_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const validImageValue = (value) => {
+  if (validUrl(value)) return true;
+  return DATA_IMAGE_RE.test(value) && value.length <= 450_000;
+};
+
 router.get("/stats/overview", requireAdmin, async (_req, res) => {
   const [businesses, active, scans] = await Promise.all([
     Business.countDocuments(), Business.countDocuments({ active: true }), Scan.countDocuments()
@@ -31,8 +37,8 @@ router.get("/", requireAdmin, async (req, res) => {
 
 router.post("/", requireAdmin, async (req, res) => {
   const {
-    name, logoUrl = "", address = "", description = "", category = "", services = "", links = [], shopCode,
-    active = true
+    name, logoUrl = "", address = "", description = "", category = "", services = "",
+    accentColor = "", coverImageUrl = "", links = [], shopCode, active = true
   } = req.body || {};
 
   if (typeof name !== "string" || !name.trim()) {
@@ -44,8 +50,14 @@ router.post("/", requireAdmin, async (req, res) => {
   if (typeof description !== "string" || description.length > 500) return res.status(400).json({ message: "Description must be 500 characters or fewer" });
   if (typeof category !== "string" || category.length > 60) return res.status(400).json({ message: "Category must be 60 characters or fewer" });
   if (typeof services !== "string" || services.length > 200) return res.status(400).json({ message: "Services must be 200 characters or fewer" });
-  if (typeof logoUrl !== "string" || (logoUrl && !validUrl(logoUrl))) {
-    return res.status(400).json({ message: "Logo must be a valid http(s) URL" });
+  if (typeof accentColor !== "string" || (accentColor.trim() && !/^#[0-9a-fA-F]{6}$/.test(accentColor.trim()))) {
+    return res.status(400).json({ message: "Accent color must be a 6-digit hex color (e.g. #1B4332)" });
+  }
+  if (typeof logoUrl !== "string" || (logoUrl.trim() && !validImageValue(logoUrl.trim()))) {
+    return res.status(400).json({ message: "Logo must be a valid http(s) URL or uploaded PNG/JPG/WebP image (max 300 KB)" });
+  }
+  if (typeof coverImageUrl !== "string" || (coverImageUrl.trim() && !validImageValue(coverImageUrl.trim()))) {
+    return res.status(400).json({ message: "Cover image must be a valid http(s) URL or uploaded PNG/JPG/WebP image (max 300 KB)" });
   }
   if (!Array.isArray(links)) return res.status(400).json({ message: "Links must be an array" });
   if (links.length > 30) return res.status(400).json({ message: "A business can have at most 30 links" });
@@ -78,6 +90,8 @@ router.post("/", requireAdmin, async (req, res) => {
       description: typeof description === "string" ? description.trim() : "",
       category: typeof category === "string" ? category.trim() : "",
       services: typeof services === "string" ? services.trim() : "",
+      accentColor: typeof accentColor === "string" ? accentColor.trim() : "",
+      coverImageUrl: typeof coverImageUrl === "string" ? coverImageUrl.trim() : "",
       links: normalizedLinks, active: active !== false
     });
     return res.status(201).json(business);
@@ -99,12 +113,15 @@ router.get("/:id", requireAdmin, async (req, res) => {
 router.put("/:id", requireAdmin, async (req, res) => {
   const business = await Business.findOne({ businessId: req.params.id });
   if (!business) return res.status(404).json({ message: "Business not found" });
-  const { name, logoUrl, address, description, category, services, links, active, shopCode } = req.body || {};
+  const { name, logoUrl, address, description, category, services, accentColor, coverImageUrl, links, active, shopCode } = req.body || {};
   if (name !== undefined && (typeof name !== "string" || !name.trim() || name.trim().length > 120)) return res.status(400).json({ message: "Business name must contain 1–120 characters" });
   if (address !== undefined && (typeof address !== "string" || address.length > 300)) return res.status(400).json({ message: "Address must be 300 characters or fewer" });
   if (description !== undefined && (typeof description !== "string" || description.length > 500)) return res.status(400).json({ message: "Description must be 500 characters or fewer" });
   if (category !== undefined && (typeof category !== "string" || category.length > 60)) return res.status(400).json({ message: "Category must be 60 characters or fewer" });
   if (services !== undefined && (typeof services !== "string" || services.length > 200)) return res.status(400).json({ message: "Services must be 200 characters or fewer" });
+  if (accentColor !== undefined && (typeof accentColor !== "string" || (accentColor.trim() && !/^#[0-9a-fA-F]{6}$/.test(accentColor.trim())))) {
+    return res.status(400).json({ message: "Accent color must be a 6-digit hex color (e.g. #1B4332)" });
+  }
   if (active !== undefined && typeof active !== "boolean") return res.status(400).json({ message: "Activation status must be true or false" });
   if (shopCode !== undefined && String(shopCode) !== business.shopCode) {
     const nextCode = String(shopCode).trim();
@@ -114,8 +131,8 @@ router.put("/:id", requireAdmin, async (req, res) => {
   }
   if (name !== undefined) business.name = name.trim();
   if (logoUrl !== undefined) {
-    if (typeof logoUrl !== "string" || (logoUrl.trim() && !validUrl(logoUrl.trim()))) {
-      return res.status(400).json({ message: "Logo must be a valid http(s) URL" });
+    if (typeof logoUrl !== "string" || (logoUrl.trim() && !validImageValue(logoUrl.trim()))) {
+      return res.status(400).json({ message: "Logo must be a valid http(s) URL or uploaded PNG/JPG/WebP image (max 300 KB)" });
     }
     business.logoUrl = logoUrl.trim();
   }
@@ -123,6 +140,13 @@ router.put("/:id", requireAdmin, async (req, res) => {
   if (description !== undefined) business.description = description.trim();
   if (category !== undefined) business.category = category.trim();
   if (services !== undefined) business.services = services.trim();
+  if (accentColor !== undefined) business.accentColor = accentColor.trim();
+  if (coverImageUrl !== undefined) {
+    if (typeof coverImageUrl !== "string" || (coverImageUrl.trim() && !validImageValue(coverImageUrl.trim()))) {
+      return res.status(400).json({ message: "Cover image must be a valid http(s) URL or uploaded PNG/JPG/WebP image (max 300 KB)" });
+    }
+    business.coverImageUrl = coverImageUrl.trim();
+  }
   if (active !== undefined) business.active = Boolean(active);
   if (links !== undefined) {
     if (!Array.isArray(links) || links.length > 30) return res.status(400).json({ message: "Links must be an array containing no more than 30 items" });

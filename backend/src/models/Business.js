@@ -16,6 +16,8 @@ const businessSchema = new mongoose.Schema({
   description: { type: String, default: "" },
   category: { type: String, default: "" },
   services: { type: String, default: "" },
+  accentColor: { type: String, default: "" },
+  coverImageUrl: { type: String, default: "" },
   links: [linkSchema],
   active: { type: Boolean, default: true },
   scans: { type: Number, default: 0 }

@@ -11,7 +11,10 @@ import {
   QrCode,
   RefreshCw,
   ExternalLink,
-  AlertCircle
+  AlertCircle,
+  Upload,
+  X,
+  Pipette
 } from "lucide-react";
 import QRCode from "qrcode";
 import api, { PUBLIC_BASE } from "../api";
@@ -133,6 +136,28 @@ function normalizeWebUrl(raw) {
   return /^https?:\/\//i.test(val) ? val : `https://${val}`;
 }
 
+async function compressImageFile(file, maxWidth) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxWidth / bitmap.width);
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close?.();
+
+  let dataUrl = canvas.toDataURL("image/webp", 0.82);
+  if (!dataUrl.startsWith("data:image/webp")) {
+    dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+  }
+  if (dataUrl.length > 440_000) {
+    dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+  }
+  return dataUrl;
+}
+
 const DEFAULT_LABELS = new Set(Object.values(LINK_PRESETS).map((p) => p.defaultLabel).filter(Boolean));
 const QUICK_PRESET_KEYS = ["instagram", "whatsapp", "google_reviews", "google_maps", "website", "custom"];
 
@@ -148,8 +173,31 @@ const SHOP_CATEGORIES = [
   ["other", "Other local business"]
 ];
 
+const LUXE_SWATCHES = [
+  ["#1B4332", "Forest"],
+  ["#121212", "Obsidian"],
+  ["#6B1D2F", "Burgundy"],
+  ["#1E3A5F", "Navy"],
+  ["#9A3412", "Terracotta"],
+  ["#7C5819", "Bronze"],
+  ["#4C1D95", "Plum"],
+  ["#0F766E", "Teal"]
+];
+
 const types = Object.entries(LINK_PRESETS).map(([key, preset]) => [key, preset.name]);
-const emptyForm = { name: "", logoUrl: "", address: "", description: "", category: "", services: "", shopCode: "", active: true, links: [] };
+const emptyForm = {
+  name: "",
+  logoUrl: "",
+  coverImageUrl: "",
+  accentColor: "#1B4332",
+  address: "",
+  description: "",
+  category: "",
+  services: "",
+  shopCode: "",
+  active: true,
+  links: []
+};
 
 export default function BusinessForm() {
   const { id } = useParams();
@@ -406,17 +454,149 @@ export default function BusinessForm() {
                   placeholder="e.g. Muskan Salon & Academy"
                 />
               </label>
-              <label className="span-2">
-                Logo image URL
-                <input
-                  name="logoUrl"
-                  type="url"
-                  spellCheck={false}
-                  value={form.logoUrl || ""}
-                  onChange={(e) => change("logoUrl", e.target.value)}
-                  placeholder="https://.../logo.png"
-                />
-              </label>
+              <div className="field-group span-2">
+                <label htmlFor="logo-url-input">Logo image (upload or URL)</label>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  {form.logoUrl?.startsWith("data:image/") ? (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        flex: 1,
+                        padding: "6px 10px",
+                        border: "1px solid var(--border)",
+                        borderRadius: 10,
+                        background: "var(--bg-subtle)"
+                      }}
+                    >
+                      <img
+                        src={form.logoUrl}
+                        alt="Uploaded logo preview"
+                        style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover" }}
+                      />
+                      <span className="muted" style={{ flex: 1 }}>
+                        Uploaded logo ready
+                      </span>
+                      <button
+                        type="button"
+                        className="danger-icon"
+                        aria-label="Remove uploaded logo"
+                        onClick={() => change("logoUrl", "")}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      id="logo-url-input"
+                      name="logoUrl"
+                      type="url"
+                      spellCheck={false}
+                      style={{ flex: 1, minWidth: 200 }}
+                      value={form.logoUrl || ""}
+                      onChange={(e) => change("logoUrl", e.target.value)}
+                      placeholder="https://.../logo.png"
+                    />
+                  )}
+                  <label className="btn secondary small" style={{ margin: 0, cursor: "pointer" }}>
+                    <Upload size={14} aria-hidden="true" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="visually-hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                          setError("");
+                          const compressed = await compressImageFile(file, 512);
+                          change("logoUrl", compressed);
+                        } catch {
+                          setError("Could not process that logo image. Try a smaller PNG or JPG.");
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="field-group span-2">
+                <label htmlFor="accent-hex-input">Shop brand color</label>
+                <div className="color-picker-panel">
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    {LUXE_SWATCHES.map(([hex, label]) => {
+                      const active = (form.accentColor || "#1B4332").toUpperCase() === hex;
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          className="preset-chip"
+                          aria-pressed={active}
+                          onClick={() => change("accentColor", hex)}
+                          style={{
+                            borderColor: active ? hex : undefined,
+                            background: active ? `${hex}14` : undefined
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={{ width: 12, height: 12, borderRadius: "50%", background: hex, display: "inline-block" }}
+                          />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="color-controls-row">
+                    <input
+                      id="accent-color-wheel"
+                      type="color"
+                      className="native-color-input"
+                      aria-label="Open color wheel"
+                      value={/^#[0-9a-fA-F]{6}$/.test(form.accentColor || "") ? form.accentColor : "#1B4332"}
+                      onChange={(e) => change("accentColor", e.target.value.toUpperCase())}
+                    />
+                    <input
+                      id="accent-hex-input"
+                      name="accentColor"
+                      type="text"
+                      className="hex-color-input"
+                      spellCheck={false}
+                      maxLength={7}
+                      aria-label="Hex color code"
+                      value={form.accentColor || ""}
+                      onChange={(e) => {
+                        let v = e.target.value.trim().toUpperCase();
+                        if (v && !v.startsWith("#")) v = `#${v}`;
+                        change("accentColor", v.slice(0, 7));
+                      }}
+                      placeholder="#1B4332"
+                    />
+                    {typeof window !== "undefined" && "EyeDropper" in window && (
+                      <button
+                        type="button"
+                        className="btn secondary small"
+                        onClick={async () => {
+                          try {
+                            const dropper = new window.EyeDropper();
+                            const result = await dropper.open();
+                            if (result?.sRGBHex) change("accentColor", result.sRGBHex.toUpperCase());
+                          } catch {
+                            // User cancelled eyedropper.
+                          }
+                        }}
+                      >
+                        <Pipette size={14} aria-hidden="true" />
+                        <span>Eyedropper</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
               <label className="span-2">
                 Full shop address
                 <textarea

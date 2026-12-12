@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Store, Zap, ShieldCheck, AlertCircle } from "lucide-react";
+import { ArrowRight, AlertCircle, ShieldCheck } from "lucide-react";
 import api from "../api";
-import BrandMark from "../components/BrandMark";
 
 export default function Identify() {
   const [code, setCode] = useState("");
@@ -18,9 +17,6 @@ export default function Identify() {
       inputRef.current?.focus();
       return;
     }
-
-
-    
     setError("");
     setLoading(true);
     try {
@@ -38,32 +34,26 @@ export default function Identify() {
   }
 
   return (
-    <main className="bento-shell">
-      <div className="bento-stack">
-        <div className="bento-topbar">
-          <div className="brand">
-            <BrandMark size={22} />
-            <b>SmartQR</b>
-          </div>
-          <span className="bento-pill">Universal QR</span>
-        </div>
-
-        <section className="bento-card bento-hero">
-          <div className="bento-hero-badge" aria-hidden="true">
-            <Store size={26} />
-          </div>
-          <h1>Find your shop</h1>
-          <p>Enter the 4-digit shop ID from the business card to open its official links.</p>
+    <main className="luxe-shell luxe-centered">
+      <div className="luxe-container" style={{ maxInlineSize: 400 }}>
+        <section className="luxe-card luxe-identify-card">
+          <span className="luxe-kicker">Business Directory</span>
+          <h1 className="luxe-serif-title">Enter your shop code</h1>
+          <p className="luxe-desc" style={{ marginBottom: 22 }}>
+            Type the 4-digit ID printed on the shop card to open its official links and review page.
+          </p>
 
           <form onSubmit={findShop} className="form-stack" noValidate>
             <div className="field-group">
-              <label htmlFor="shop-code">4-digit shop ID</label>
+              <label htmlFor="shop-code" style={{ textAlign: "center" }}>
+                4-digit shop ID
+              </label>
               <input
                 ref={inputRef}
                 id="shop-code"
                 name="code"
                 type="text"
-                className="code-input"
+                className="luxe-pin-input"
                 inputMode="numeric"
                 pattern="\d{4}"
                 autoComplete="off"
@@ -91,31 +81,31 @@ export default function Identify() {
               </div>
             )}
 
-            <button type="submit" className="btn primary full" disabled={loading}>
-              <span>{loading ? "Finding shop..." : "Open shop"}</span>
+            <button type="submit" className="luxe-btn-dark" style={{ width: "100%", minBlockSize: 50 }} disabled={loading}>
+              <span>{loading ? "Opening shop…" : "Open shop page"}</span>
               <ArrowRight size={17} aria-hidden="true" />
             </button>
           </form>
+
+          <div
+            style={{
+              marginTop: 20,
+              paddingTop: 16,
+              borderTop: "1px solid var(--luxe-border)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              fontSize: 12,
+              color: "var(--luxe-muted)"
+            }}
+          >
+            <ShieldCheck size={14} aria-hidden="true" />
+            <span>No app or customer sign-in required</span>
+          </div>
         </section>
 
-        <div className="bento-mini-grid">
-          <div className="bento-mini">
-            <b>
-              <Zap size={14} color="#2563eb" aria-hidden="true" />
-              Instant links
-            </b>
-            <span>Reviews, WhatsApp, Maps &amp; socials in one place.</span>
-          </div>
-          <div className="bento-mini">
-            <b>
-              <ShieldCheck size={14} color="#047857" aria-hidden="true" />
-              No sign-up
-            </b>
-            <span>No customer account or app download required.</span>
-          </div>
-        </div>
-
-        <div className="bento-footer">Powered by SmartQR</div>
+        <footer className="luxe-footer">Curated via Growwvia</footer>
       </div>
     </main>
   );
