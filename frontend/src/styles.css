@@ -1557,12 +1557,12 @@
      Editorial & Luxe Client Experience — Dark Mode (/identify & /business/:id)
      ========================================================================== */
   .luxe-shell {
-    --luxe-bg: #0b0b0d;
-    --luxe-card: #141418;
-    --luxe-surface: #0e0e11;
-    --luxe-ink: #f5f2eb;
-    --luxe-muted: #a19d94;
-    --luxe-border: #26262e;
+    --luxe-bg: #101216;
+    --luxe-card: #181a20;
+    --luxe-surface: #12141a;
+    --luxe-ink: #f6f3ec;
+    --luxe-muted: #ada9a0;
+    --luxe-border: #2c2f3a;
     --shop-accent: #1b4332;
 
     min-block-size: 100dvh;
@@ -1572,8 +1572,9 @@
     overflow-x: clip;
     padding: 24px 16px calc(40px + env(safe-area-inset-bottom));
     background:
-      radial-gradient(720px 400px at 50% 0%, color-mix(in oklab, var(--shop-accent) 22%, transparent), transparent 72%),
-      var(--luxe-bg);
+      radial-gradient(680px 380px at 50% -4%, color-mix(in oklab, var(--shop-accent) 42%, transparent), transparent 72%),
+      radial-gradient(520px 340px at 85% 95%, color-mix(in oklab, var(--shop-accent) 18%, transparent), transparent 75%),
+      color-mix(in oklab, var(--shop-accent) 10%, var(--luxe-bg));
     color: var(--luxe-ink);
   }
 
@@ -1589,7 +1590,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 16px;
-    background: rgb(20 20 24 / 0.88);
+    background: rgb(24 26 32 / 0.88);
     backdrop-filter: blur(12px);
     border: 1px solid var(--luxe-border);
     border-radius: 999px;
@@ -1609,36 +1610,43 @@
 
   .luxe-card {
     background: var(--luxe-card);
-    border: 1px solid var(--luxe-border);
+    border: 1px solid color-mix(in oklab, var(--shop-accent) 28%, var(--luxe-border));
     border-radius: 24px;
     overflow: hidden;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.05),
-      0 12px 32px rgb(0 0 0 / 0.45);
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 14px 36px rgb(0 0 0 / 0.42);
   }
 
   .luxe-profile-card {
     overflow: visible;
-    margin-block-start: 44px;
+    margin-block-start: 48px;
+    background:
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--shop-accent) 26%, var(--luxe-card)) 0%,
+        var(--luxe-card) 62%
+      );
   }
 
   .luxe-profile-body {
-    padding: 0 24px 28px;
+    padding: 0 24px 26px;
     text-align: center;
   }
 
   .luxe-avatar {
     position: relative;
     z-index: 2;
-    inline-size: 88px;
-    block-size: 88px;
-    margin: -44px auto 16px;
+    inline-size: 94px;
+    block-size: 94px;
+    margin: -47px auto 14px;
+    padding: 8px;
     border-radius: 24px;
-    background: #1b1b21;
-    border: 4px solid var(--luxe-card);
+    background: #14161b;
+    border: 3px solid color-mix(in oklab, var(--shop-accent) 50%, #3a3d49);
     box-shadow:
-      0 0 0 1px var(--luxe-border),
-      0 18px 38px -8px rgb(0 0 0 / 0.72);
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 18px 36px -8px rgb(0 0 0 / 0.65);
     display: grid;
     place-items: center;
     font-family: 'Playfair Display', Georgia, serif;
@@ -1651,7 +1659,8 @@
   .luxe-avatar img {
     inline-size: 100%;
     block-size: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    border-radius: 14px;
   }
 
   .luxe-kicker {
@@ -1830,19 +1839,23 @@
     gap: 14px;
     min-block-size: 104px;
     padding: 14px 16px;
-    background: var(--luxe-card);
-    border: 1px solid var(--luxe-border);
+    background: linear-gradient(
+      160deg,
+      color-mix(in oklab, var(--shop-accent) 10%, #1d2028),
+      var(--luxe-card)
+    );
+    border: 1px solid color-mix(in oklab, var(--shop-accent) 22%, var(--luxe-border));
     border-radius: 18px;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.04),
-      0 6px 18px rgb(0 0 0 / 0.28);
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 8px 22px rgb(0 0 0 / 0.3);
     transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
   }
 
   .luxe-bento-tile:hover {
     transform: translateY(-2px);
-    background: #19191f;
-    border-color: color-mix(in oklab, var(--shop-accent) 60%, var(--luxe-border));
+    background: #22252f;
+    border-color: color-mix(in oklab, var(--shop-accent) 65%, var(--luxe-border));
   }
 
   .luxe-bento-tile-top {
@@ -2113,14 +2126,15 @@
   }
 
   .luxe-profile-card {
-    margin-block-start: 38px;
+    margin-block-start: 42px;
   }
 
   .luxe-avatar {
-    inline-size: 76px;
-    block-size: 76px;
-    margin: -38px auto 14px;
-    border-radius: 20px;
+    inline-size: 86px;
+    block-size: 86px;
+    margin: -43px auto 14px;
+    padding: 7px;
+    border-radius: 22px;
     font-size: 28px;
   }
 

@@ -7,7 +7,24 @@ function pickRandomIndex(max) {
   return Math.floor(Math.random() * max);
 }
 
-function detectNiche(business) {
+export const NICHE_LABELS = {
+  perfume: "Perfume & Attar",
+  bakery: "Bakery & Patisserie",
+  cafe: "Cafe & Coffee House",
+  jewellery: "Fine Jewellery",
+  dental: "Dental Care",
+  clothing: "Boutique & Apparel",
+  salon: "Salon & Beauty",
+  food: "Food & Dining",
+  clinic: "Clinic & Healthcare",
+  fitness: "Gym & Fitness",
+  education: "Academy & Coaching",
+  repair: "Repair & Service",
+  retail: "Curated Store",
+  other: "Featured Business"
+};
+
+export function detectNiche(business) {
   const explicit = String(business?.category || "").trim().toLowerCase();
   const text = `${business?.name || ""} ${business?.description || ""} ${business?.services || ""}`.toLowerCase();
 

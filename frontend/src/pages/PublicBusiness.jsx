@@ -18,7 +18,7 @@ import {
   Sparkles
 } from "lucide-react";
 import api from "../api";
-import { generateShopReview } from "../utils/reviewGenerator";
+import { detectNiche, generateShopReview, NICHE_LABELS } from "../utils/reviewGenerator";
 
 const icons = {
   instagram: Instagram,
@@ -191,7 +191,8 @@ export default function PublicBusiness({ method }) {
   }
 
   const PrimaryIcon = primaryLink ? icons[primaryLink.type] || LinkIcon : LinkIcon;
-  const categoryLabel = CATEGORY_LABELS[business.category] || "Official Profile";
+  const nicheKey = detectNiche(business);
+  const categoryLabel = NICHE_LABELS[nicheKey] || CATEGORY_LABELS[business.category] || "Featured Business";
 
   return (
     <main className="luxe-shell" style={{ "--shop-accent": accentHex }}>
