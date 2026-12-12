@@ -1,14 +1,26 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, AlertCircle, ShieldCheck } from "lucide-react";
-import api from "../api";
+import api, { API_URL } from "../api";
 
 export default function Identify() {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
   const inputRef = useRef(null);
   const navigate = useNavigate();
+
+  // Pre-wake sleeping Render/hosted API immediately while customer types the 4-digit PIN.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_URL}/health`, {
+      mode: "cors",
+      cache: "no-store",
+      signal: controller.signal
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   async function findShop(event) {
     event.preventDefault();
@@ -19,6 +31,8 @@ export default function Identify() {
     }
     setError("");
     setLoading(true);
+    setSlowNotice(false);
+    const slowTimer = window.setTimeout(() => setSlowNotice(true), 2500);
     try {
       const { data } = await api.post("/public/verify-code", { code });
       navigate(`/business/${data.businessId}`, { state: { business: data } });
@@ -29,6 +43,8 @@ export default function Identify() {
       setError(msg);
       inputRef.current?.focus();
     } finally {
+      window.clearTimeout(slowTimer);
+      setSlowNotice(false);
       setLoading(false);
     }
   }
@@ -82,9 +98,15 @@ export default function Identify() {
             )}
 
             <button type="submit" className="luxe-btn-dark" style={{ width: "100%", minBlockSize: 50 }} disabled={loading}>
-              <span>{loading ? "Opening shop…" : "Open shop page"}</span>
+              <span>{loading ? (slowNotice ? "Waking server…" : "Opening shop…") : "Open shop page"}</span>
               <ArrowRight size={17} aria-hidden="true" />
             </button>
+
+            {slowNotice && (
+              <p className="muted" role="status" aria-live="polite" style={{ margin: 0, fontSize: 12 }}>
+                First request is waking the hosted server—hang tight for a few seconds.
+              </p>
+            )}
           </form>
 
           <div

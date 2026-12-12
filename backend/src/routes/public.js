@@ -19,6 +19,18 @@ const scanLimiter = rateLimit({
   message: { message: "Too many requests. Please slow down." }
 });
 
+const PUBLIC_PROJECTION = {
+  businessId: 1,
+  name: 1,
+  logoUrl: 1,
+  address: 1,
+  description: 1,
+  category: 1,
+  services: 1,
+  accentColor: 1,
+  links: 1
+};
+
 function serializePublicBusiness(business) {
   return {
     businessId: business.businessId,
@@ -29,7 +41,6 @@ function serializePublicBusiness(business) {
     category: business.category || "",
     services: business.services || "",
     accentColor: business.accentColor || "",
-    coverImageUrl: business.coverImageUrl || "",
     links: business.links.filter((link) => link.active).map(({ label, type, url }) => ({ label, type, url }))
   };
 }
@@ -38,12 +49,14 @@ async function recordAndReturn(req, res, query, method) {
   const business = await Business.findOneAndUpdate(
     { ...query, active: true },
     [{ $set: { scans: { $add: [{ $ifNull: ["$scans", 0] }, 1] } } }],
-    { new: true }
+    { new: true, projection: PUBLIC_PROJECTION }
   );
   if (!business) return res.status(404).json({ message: "Business not found or inactive" });
 
   const userAgent = String(req.get("user-agent") || "").slice(0, 512);
-  await Scan.create({ businessId: business.businessId, method, userAgent });
+  Scan.create({ businessId: business.businessId, method, userAgent }).catch((err) => {
+    console.error("Scan log failed:", err.message);
+  });
   return res.json(serializePublicBusiness(business));
 }
 
@@ -60,7 +73,10 @@ router.get("/nfc/:businessId", scanLimiter, async (req, res) => {
 // Read-only profile fetch used when a customer refreshes a code-lookup page.
 // It does not increment scan analytics again.
 router.get("/business/:businessId", async (req, res) => {
-  const business = await Business.findOne({ businessId: req.params.businessId, active: true });
+  const business = await Business.findOne(
+    { businessId: req.params.businessId, active: true },
+    PUBLIC_PROJECTION
+  );
   if (!business) return res.status(404).json({ message: "Business not found or inactive" });
   return res.json(serializePublicBusiness(business));
 });

@@ -31,7 +31,7 @@ router.get("/next-shop-code", requireAdmin, async (_req, res) => {
 router.get("/", requireAdmin, async (req, res) => {
   const q = String(req.query.q || "").trim();
   const filter = q ? { $or: [{ name: new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") }, { shopCode: q }] } : {};
-  const rows = await Business.find(filter).sort({ createdAt: -1 });
+  const rows = await Business.find(filter).select("-coverImageUrl").sort({ createdAt: -1 });
   res.json(rows);
 });
 
