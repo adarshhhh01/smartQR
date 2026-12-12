@@ -24,12 +24,13 @@ export function AuthProvider({ children }) {
           setVerified(true);
         }
       })
-      .catch(() => {
-        localStorage.removeItem("smartqr_token");
-        if (!cancelled) {
-          setToken(null);
-          setVerified(false);
+      .catch((err) => {
+        const status = err.response?.status;
+        if (status === 401 || status === 403) {
+          localStorage.removeItem("smartqr_token");
+          if (!cancelled) setToken(null);
         }
+        if (!cancelled) setVerified(false);
       })
       .finally(() => {
         if (!cancelled) setVerifying(false);

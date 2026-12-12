@@ -64,8 +64,12 @@ router.get("/next-shop-code", requireAdmin, async (_req, res) => {
 
 router.get("/", requireAdmin, async (req, res) => {
   const q = String(req.query.q || "").trim();
+  const rawLimit = Number.parseInt(String(req.query.limit || ""), 10);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 200) : 0;
   const filter = q ? { $or: [{ name: new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") }, { shopCode: q }] } : {};
-  const rows = await Business.find(filter).select("-coverImageUrl").sort({ createdAt: -1 });
+  const query = Business.find(filter).select("-coverImageUrl").sort({ createdAt: -1 });
+  if (limit > 0) query.limit(limit);
+  const rows = await query;
   res.json(rows);
 });
 

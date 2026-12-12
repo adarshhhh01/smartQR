@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Plus,
@@ -136,6 +136,12 @@ function normalizeWebUrl(raw) {
   return /^https?:\/\//i.test(val) ? val : `https://${val}`;
 }
 
+function makeClientKey() {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 async function compressImageFile(file, maxWidth) {
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -145,23 +151,33 @@ async function compressImageFile(file, maxWidth) {
       image.onerror = () => reject(new Error("Could not decode image"));
       image.src = objectUrl;
     });
-    const scale = Math.min(1, maxWidth / (img.naturalWidth || maxWidth));
-    const width = Math.max(1, Math.round((img.naturalWidth || maxWidth) * scale));
-    const height = Math.max(1, Math.round((img.naturalHeight || maxWidth) * scale));
+    const natW = img.naturalWidth || maxWidth;
+    const natH = img.naturalHeight || maxWidth;
+    let scale = Math.min(1, maxWidth / natW, maxWidth / natH);
     const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
     const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0, width, height);
 
-    let dataUrl = canvas.toDataURL("image/webp", 0.82);
-    if (!dataUrl.startsWith("data:image/webp")) {
-      dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    for (let step = 0; step < 3; step++) {
+      const width = Math.max(1, Math.round(natW * scale));
+      const height = Math.max(1, Math.round(natH * scale));
+      canvas.width = width;
+      canvas.height = height;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      let dataUrl = canvas.toDataURL("image/webp", 0.82);
+      if (!dataUrl.startsWith("data:image/webp")) {
+        // Fill dark backdrop before JPEG encoding so transparent PNGs stay consistent.
+        ctx.globalCompositeOperation = "destination-over";
+        ctx.fillStyle = "#14161b";
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalCompositeOperation = "source-over";
+        dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+      }
+      if (dataUrl.length <= 440_000) return dataUrl;
+      scale *= 0.7;
     }
-    if (dataUrl.length > 440_000) {
-      dataUrl = canvas.toDataURL("image/jpeg", 0.65);
-    }
-    return dataUrl;
+    throw new Error("Image is still too large after compression. Choose a smaller image.");
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -210,12 +226,15 @@ const emptyForm = {
 
 export default function BusinessForm() {
   const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const editing = Boolean(id);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() =>
+    location.state?.created ? "Shop created! Your QR code and NFC URL are ready below." : ""
+  );
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -223,6 +242,13 @@ export default function BusinessForm() {
   const [generatingCode, setGeneratingCode] = useState(false);
   const [copied, setCopied] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!editing) return;
@@ -283,7 +309,7 @@ export default function BusinessForm() {
     const preset = LINK_PRESETS[type] || LINK_PRESETS.custom;
     change("links", [
       ...form.links,
-      { label: preset.defaultLabel, type, url: "", rawInput: "", active: true }
+      { _clientKey: makeClientKey(), label: preset.defaultLabel, type, url: "", rawInput: "", active: true }
     ]);
   }
 
@@ -369,7 +395,7 @@ export default function BusinessForm() {
       accentColor: form.accentColor || "",
       shopCode: form.shopCode || "",
       active: form.active !== false,
-      links: form.links.map(({ rawInput: _raw, ...rest }) => rest)
+      links: form.links.map(({ rawInput: _raw, _clientKey: _ck, ...rest }) => rest)
     };
     setSaving(true);
     try {
@@ -393,10 +419,15 @@ export default function BusinessForm() {
   }
 
   async function copyText(value, key) {
+    if (!navigator.clipboard?.writeText) {
+      setError("Clipboard access is unavailable. Please copy the URL manually.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(value);
       setCopied(key);
-      window.setTimeout(() => setCopied(""), 1600);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(""), 1600);
     } catch {
       setError("Clipboard access failed. Please copy the URL manually.");
     }
@@ -637,14 +668,14 @@ export default function BusinessForm() {
                 />
               </label>
               <label className="span-2">
-                Short description
+                Short description (used to tailor review drafts)
                 <textarea
                   name="description"
                   rows="2"
                   maxLength={500}
                   value={form.description || ""}
                   onChange={(e) => change("description", e.target.value)}
-                  placeholder="A short introduction for customers"
+                  placeholder="Describe the shop's specialty (e.g. specialty coffee, bridal makeup, attar)"
                 />
               </label>
               <label>
@@ -705,7 +736,7 @@ export default function BusinessForm() {
                 const preset = LINK_PRESETS[link.type] || LINK_PRESETS.custom;
                 const displayInput = link.rawInput !== undefined ? link.rawInput : preset.fromUrl(link.url);
                 return (
-                  <div className="link-editor" key={link._id || index}>
+                  <div className="link-editor" key={link._id || link._clientKey || index}>
                     <div className="link-editor-top">
                       <b>
                         {preset.name} link {index + 1}
@@ -920,7 +951,7 @@ export default function BusinessForm() {
             <button
               type="submit"
               className="btn primary full"
-              disabled={saving || (form.shopCode !== "" && form.shopCode.length !== 4)}
+              disabled={saving}
             >
               <Save size={16} aria-hidden="true" />
               <span>{saving ? "Saving…" : editing ? "Save shop changes" : "Create shop"}</span>

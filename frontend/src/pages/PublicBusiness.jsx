@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   Instagram,
@@ -31,16 +31,15 @@ const icons = {
   custom: LinkIcon
 };
 
-const CATEGORY_LABELS = {
-  salon: "Salon & Beauty",
-  food: "Cafe & Dining",
-  clinic: "Clinic & Care",
-  retail: "Boutique & Store",
-  fitness: "Gym & Fitness",
-  education: "Academy & Coaching",
-  repair: "Repair & Service",
-  other: "Featured Business"
-};
+function contrastInkForHex(hex) {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const toLinear = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance > 0.32 ? "#101216" : "#ffffff";
+}
 
 export default function PublicBusiness({ method }) {
   const { businessId } = useParams();
@@ -52,6 +51,13 @@ export default function PublicBusiness({ method }) {
   const [reviewDraft, setReviewDraft] = useState("");
   const [reviewCopied, setReviewCopied] = useState(false);
   const [copyError, setCopyError] = useState("");
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setLogoFailed(false);
@@ -123,7 +129,8 @@ export default function PublicBusiness({ method }) {
       .writeText(text)
       .then(() => {
         setReviewCopied(true);
-        window.setTimeout(() => setReviewCopied(false), 3500);
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setReviewCopied(false), 3500);
       })
       .catch(() => {
         setCopyError("Could not copy automatically. Tap Copy below.");
@@ -154,11 +161,12 @@ export default function PublicBusiness({ method }) {
   const accentHex = /^#[0-9a-fA-F]{6}$/.test(business?.accentColor || "")
     ? business.accentColor
     : "#1B4332";
+  const accentInk = contrastInkForHex(accentHex);
 
   if (error) {
     return (
-      <main className="luxe-shell">
-        <div className="luxe-container">
+      <main className="luxe-shell luxe-centered">
+        <div className="luxe-container" style={{ maxInlineSize: 400 }}>
           <section className="luxe-card luxe-identify-card">
             <h1 className="luxe-serif-title" style={{ marginBottom: 8 }}>
               Business unavailable
@@ -178,8 +186,8 @@ export default function PublicBusiness({ method }) {
 
   if (!business) {
     return (
-      <main className="luxe-shell">
-        <div className="luxe-container" role="status" aria-live="polite">
+      <main className="luxe-shell luxe-centered">
+        <div className="luxe-container" style={{ maxInlineSize: 400 }} role="status" aria-live="polite">
           <div className="luxe-card luxe-identify-card">
             <p className="muted" style={{ margin: 0 }}>
               Opening shop profile…
@@ -192,10 +200,10 @@ export default function PublicBusiness({ method }) {
 
   const PrimaryIcon = primaryLink ? icons[primaryLink.type] || LinkIcon : LinkIcon;
   const nicheKey = detectNiche(business);
-  const categoryLabel = NICHE_LABELS[nicheKey] || CATEGORY_LABELS[business.category] || "Featured Business";
+  const categoryLabel = NICHE_LABELS[nicheKey] || "Featured Business";
 
   return (
-    <main className="luxe-shell" style={{ "--shop-accent": accentHex }}>
+    <main className="luxe-shell" style={{ "--shop-accent": accentHex, "--shop-accent-ink": accentInk }}>
       <article className="luxe-container">
         <header className="luxe-card luxe-profile-card">
           <div className="luxe-profile-body">
@@ -260,7 +268,7 @@ export default function PublicBusiness({ method }) {
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  key={link._id || i}
+                  key={`${link.url}-${i}`}
                 >
                   <div className="luxe-bento-tile-top">
                     <span className={`linktree-icon ${link.type}`} aria-hidden="true">
@@ -277,7 +285,7 @@ export default function PublicBusiness({ method }) {
 
         {reviewLink && reviewDraft && (
           <section className="luxe-review-card" aria-label="Quick review card">
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700 }}>
                 <Sparkles size={14} aria-hidden="true" />
                 Quick review draft
@@ -293,6 +301,12 @@ export default function PublicBusiness({ method }) {
               <div className="error-box" role="alert">
                 <AlertCircle size={15} aria-hidden="true" />
                 <span>{copyError}</span>
+              </div>
+            )}
+
+            {reviewCopied && (
+              <div className="success-note" role="status" style={{ padding: "8px 10px", fontSize: 12 }}>
+                Copied to clipboard — paste it in Google Reviews!
               </div>
             )}
 

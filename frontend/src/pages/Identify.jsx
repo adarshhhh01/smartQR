@@ -38,7 +38,7 @@ export default function Identify() {
       navigate(`/business/${data.businessId}`, { state: { business: data } });
     } catch (err) {
       const msg = !err.response
-        ? "Cannot reach the API server. Make sure the backend is running."
+        ? "Unable to connect right now. Please check your internet connection and try again."
         : err.response?.data?.message || "Shop not found. Check the 4-digit ID and try again.";
       setError(msg);
       inputRef.current?.focus();

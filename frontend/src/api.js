@@ -6,7 +6,7 @@ const browserOrigin = window.location.origin;
 const browserHost = window.location.hostname;
 const isLocalhost = (value) => {
   try {
-    return ["localhost", "127.0.0.1", "::1"].includes(new URL(value).hostname);
+    return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(new URL(value).hostname);
   } catch {
     return false;
   }
@@ -16,11 +16,12 @@ const isPrivateLanHost = (host) =>
   /^10\.\d+\.\d+\.\d+$/.test(host) ||
   /^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(host);
 
-  
-export const API_URL =
+const rawApiUrl =
   isLocalhost(configuredApiUrl) && isPrivateLanHost(browserHost)
     ? configuredApiUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1|\[::1\])/, `$1${browserHost}`)
     : configuredApiUrl;
+
+export const API_URL = rawApiUrl.replace(/\/+$/, "");
 
 // A local development URL can be baked into a production Vite build. In that
 // case, use the deployed site's actual origin for universal, QR, and NFC URLs.

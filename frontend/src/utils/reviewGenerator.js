@@ -28,22 +28,46 @@ export function detectNiche(business) {
   const explicit = String(business?.category || "").trim().toLowerCase();
   const text = `${business?.name || ""} ${business?.description || ""} ${business?.services || ""}`.toLowerCase();
 
-  if (/(perfume|attar|itr|fragrance|scent|oud|cologne)/.test(text)) return "perfume";
-  if (/(bakery|cake|pastry|pastries|cupcake|bread|confectionery|brownie|cookie)/.test(text)) return "bakery";
-  if (/(cafe|coffee|espresso|latte|cappuccino|mocha|chai|tea|bistro|roaster)/.test(text)) return "cafe";
-  if (/(jewel|gold|silver|diamond|ornament|bangle)/.test(text)) return "jewellery";
-  if (/(dental|dentist|orthodont|braces|tooth|teeth)/.test(text)) return "dental";
-  if (/(boutique|saree|lehenga|ethnic|apparel|clothing|fashion|garment|tailor)/.test(text)) return "clothing";
+  const isPerfume = /\b(perfume|perfumes|attar|attars|itr|itrs|fragrance|fragrances|scent|scents|oud|ouds|cologne)\b/.test(text);
+  const isBakery = /\b(bakery|cake|cakes|pastry|pastries|cupcake|cupcakes|bread|confectionery|brownie|brownies|cookie|cookies)\b/.test(text);
+  const isCafe = /\b(cafe|coffee|espresso|latte|cappuccino|mocha|chai|tea|bistro|roaster|roasters)\b/.test(text);
+  const isJewellery = /\b(jewel|jewellery|jewelry|jeweller|jewellers|gold|silver|diamond|ornament|ornaments|bangle|bangles)\b/.test(text);
+  const isDental = /\b(dental|dentist|orthodontist|braces|tooth|teeth)\b/.test(text);
+  const isClothing = /\b(boutique|saree|sarees|lehenga|ethnic|apparel|clothing|fashion|garment|garments|tailor)\b/.test(text);
 
-  if (explicit && REVIEWS_BY_NICHE[explicit]) return explicit;
+  if (explicit && REVIEWS_BY_NICHE[explicit]) {
+    if (explicit === "food") {
+      if (isBakery) return "bakery";
+      if (isCafe) return "cafe";
+      return "food";
+    }
+    if (explicit === "retail") {
+      if (isPerfume) return "perfume";
+      if (isJewellery) return "jewellery";
+      if (isClothing) return "clothing";
+      return "retail";
+    }
+    if (explicit === "clinic") {
+      if (isDental) return "dental";
+      return "clinic";
+    }
+    return explicit;
+  }
 
-  if (/(salon|parlour|parlor|beauty|makeup|hair|bridal|spa|nail|grooming|barber|keratin|facial)/.test(text)) return "salon";
-  if (/(restaurant|food|pizza|burger|kitchen|dhaba|sweet|dine|biryani|chinese|thali|pasta)/.test(text)) return "food";
-  if (/(clinic|doctor|hospital|medical|pharmacy|physio|skin|derma|eye|care|therapy)/.test(text)) return "clinic";
-  if (/(gym|fitness|yoga|crossfit|pilates|workout|training|zumba)/.test(text)) return "fitness";
-  if (/(academy|classes|coaching|tuition|institute|school|course|learn)/.test(text)) return "education";
-  if (/(repair|mobile|laptop|phone|computer|auto|car|bike|garage|service center|electronic)/.test(text)) return "repair";
-  if (/(store|mart|shop|emporium|showroom|gift)/.test(text)) return "retail";
+  if (isPerfume) return "perfume";
+  if (isBakery) return "bakery";
+  if (isCafe) return "cafe";
+  if (isJewellery) return "jewellery";
+  if (isDental) return "dental";
+  if (isClothing) return "clothing";
+
+  if (/\b(salon|parlour|parlor|beauty|makeup|hair|haircut|bridal|spa|nail|nails|grooming|barber|keratin|facial|facials)\b/.test(text)) return "salon";
+  if (/\b(restaurant|food|pizza|burger|burgers|kitchen|dhaba|sweet|sweets|dine|dining|biryani|chinese|thali|pasta)\b/.test(text)) return "food";
+  if (/\b(clinic|doctor|hospital|medical|pharmacy|physio|skin|derma|eye\s+care|healthcare|therapy)\b/.test(text)) return "clinic";
+  if (/\b(gym|fitness|yoga|crossfit|pilates|workout|workouts|zumba)\b/.test(text)) return "fitness";
+  if (/\b(academy|classes|coaching|tuition|institute|school|course|courses)\b/.test(text)) return "education";
+  if (/\b(repair|mobile\s+repair|laptop\s+repair|service\s+center|garage|mechanic|auto\s+care)\b/.test(text)) return "repair";
+  if (/\b(store|mart|shop|emporium|showroom|gift|gifts)\b/.test(text)) return "retail";
   return "other";
 }
 

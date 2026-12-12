@@ -8,7 +8,7 @@ const linkSchema = new mongoose.Schema({
 }, { _id: true });
 
 const businessSchema = new mongoose.Schema({
-  businessId: { type: String, required: true, unique: true, index: true },
+  businessId: { type: String, required: true, unique: true },
   shopCode: { type: String, required: true, unique: true, match: /^\d{4}$/ },
   name: { type: String, required: true, trim: true },
   logoUrl: { type: String, default: "" },
@@ -22,5 +22,7 @@ const businessSchema = new mongoose.Schema({
   active: { type: Boolean, default: true },
   scans: { type: Number, default: 0 }
 }, { timestamps: true });
+
+businessSchema.index({ createdAt: -1 });
 
 export default mongoose.model("Business", businessSchema);

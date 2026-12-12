@@ -72,7 +72,7 @@ router.get("/nfc/:businessId", scanLimiter, async (req, res) => {
 
 // Read-only profile fetch used when a customer refreshes a code-lookup page.
 // It does not increment scan analytics again.
-router.get("/business/:businessId", async (req, res) => {
+router.get("/business/:businessId", scanLimiter, async (req, res) => {
   const business = await Business.findOne(
     { businessId: req.params.businessId, active: true },
     PUBLIC_PROJECTION

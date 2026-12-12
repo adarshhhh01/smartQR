@@ -17,7 +17,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.get("/businesses/stats/overview"), api.get("/businesses")])
+    Promise.all([api.get("/businesses/stats/overview"), api.get("/businesses", { params: { limit: 5 } })])
       .then(([statsRes, listRes]) => {
         if (cancelled) return;
         setStats(statsRes.data);
